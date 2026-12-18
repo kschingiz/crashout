@@ -1,0 +1,57 @@
+{
+  "dependencies": {
+    "com.unity.modules.animation": {
+      "dependencies": {},
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.modules.audio": {
+      "dependencies": {},
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.modules.imgui": {
+      "dependencies": {},
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.modules.particlesystem": {
+      "dependencies": {},
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.modules.physics": {
+      "dependencies": {},
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.modules.vehicles": {
+      "dependencies": {
+        "com.unity.modules.physics": "1.0.0"
+      },
+      "depth": 0,
+      "source": "builtin",
+      "version": "1.0.0"
+    },
+    "com.unity.ugui": {
+      "version": "2.0.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.modules.ui": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0"
+      }
+    },
+    "com.unity.modules.ui": {
+      "version": "1.0.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
+    }
+  }
+}

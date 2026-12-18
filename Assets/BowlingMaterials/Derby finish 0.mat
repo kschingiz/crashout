@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: Derby finish 0
+  m_Shader: {fileID: 4800000, guid: e98a972821e54db5bf2049a12d54b679, type: 3}
+  m_Parent: {fileID: 0}
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 8c508eea1762dd44cbf66593e03a6b04, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Grain:
+        m_Texture: {fileID: 2800000, guid: 122c3468f3d74655be32c5f9e94bbba4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _Paint: {r: 0.55, g: 0.13, b: 0.09, a: 1}
+    - _Stripe: {r: 0.13, g: 0.12, b: 0.11, a: 1}
+  m_BuildTextureStacks: []
