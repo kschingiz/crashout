@@ -10,10 +10,11 @@ public sealed class StuntMenu : MonoBehaviour
 {
     enum Page { Driver, Car, Stunt }
     public enum Stunt { Bowling, HighJump, LongJump, RingOfFire, Darts, Football }
-    public static Stunt SelectedStunt { get; private set; }
+    public static Stunt SelectedStunt { get; private set; } = Stunt.Football;
 
     readonly string[] driverNames = { "DAN", "ELLA" };
     readonly string[] stuntNames = { "BOWLING", "HIGH JUMP", "LONG JUMP", "RING OF FIRE", "DARTS", "FOOTBALL" };
+    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire };
     readonly Dictionary<string, Sprite> art = new();
     [SerializeField] Texture2D ringOfFirePreview, dartsPreview;
     StuntLoadout loadout;
@@ -208,13 +209,13 @@ public sealed class StuntMenu : MonoBehaviour
         viewport.GetComponent<Image>().color = Color.clear;
         var content = new GameObject("Stunt cards", typeof(RectTransform)).GetComponent<RectTransform>();
         content.SetParent(viewportRect, false);
-        content.sizeDelta = new Vector2(stuntNames.Length * width + (stuntNames.Length - 1) * gap, height);
-        for (int i = 0; i < stuntNames.Length; i++)
+        content.sizeDelta = new Vector2(stuntOrder.Length * width + (stuntOrder.Length - 1) * gap, height);
+        for (int i = 0; i < stuntOrder.Length; i++)
         {
-            int id = i;
-            var card = Card(960, 540, width, height, stuntNames[i], "Event" + i,
-                (int)SelectedStunt == i, () => { SelectedStunt = (Stunt)id; Show(Page.Stunt); });
-            string records = StuntRecords.Shared.Summary((Stunt)i);
+            int id = (int)stuntOrder[i];
+            var card = Card(960, 540, width, height, stuntNames[id], "Event" + id,
+                (int)SelectedStunt == id, () => { SelectedStunt = (Stunt)id; Show(Page.Stunt); });
+            string records = StuntRecords.Shared.Summary((Stunt)id);
             if (records.Length > 0)
             {
                 Plate("DarkTab", 960, 708, width - 26, 96, card);

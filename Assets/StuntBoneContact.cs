@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class StuntBoneContact : MonoBehaviour
 {
     internal System.Action<string, float, float, Vector3> Hit;
+    internal System.Action Stabilize;
     internal Vector3 TorsoFront;
     Rigidbody body;
     void Awake() => body = GetComponent<Rigidbody>();
@@ -11,6 +12,7 @@ public sealed class StuntBoneContact : MonoBehaviour
     void OnCollisionEnter(Collision collision)
     {
         if (collision.contactCount == 0 || body == null) return;
+        Stabilize?.Invoke();
         float approach = 0f;
         Vector3 point = collision.GetContact(0).point;
         for (int i = 0; i < collision.contactCount; i++)
@@ -24,6 +26,8 @@ public sealed class StuntBoneContact : MonoBehaviour
         string bone = RegionAt(point);
         Hit?.Invoke(bone, approach, collision.impulse.magnitude / body.mass, point);
     }
+
+    void OnCollisionStay(Collision collision) => Stabilize?.Invoke();
     internal string RegionAt(Vector3 point) => name == "spine_02" &&
         Vector3.Dot(point - body.worldCenterOfMass, transform.TransformDirection(TorsoFront)) < -.025f
             ? "spine" : name;

@@ -1,5 +1,12 @@
 Shader "Crashout/Harbor Ripples"
 {
+    Properties
+    {
+        _Tex ("Ocean panorama", Cube) = "black" {}
+        _Tint ("Panorama tint", Color) = (.5, .5, .5, 1)
+        _Exposure ("Panorama exposure", Float) = 1
+        _Rotation ("Panorama rotation", Float) = 0
+    }
     SubShader
     {
         Tags { "Queue"="Geometry" "RenderType"="Opaque" }
@@ -13,6 +20,19 @@ Shader "Crashout/Harbor Ripples"
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+
+            samplerCUBE _Tex;
+            half4 _Tex_HDR, _Tint;
+            float _Exposure, _Rotation;
+
+            half3 OceanBackground(float3 direction)
+            {
+                float angle = -_Rotation * UNITY_PI / 180;
+                float sine, cosine;
+                sincos(angle, sine, cosine);
+                direction.xz = mul(float2x2(cosine, -sine, sine, cosine), direction.xz);
+                return DecodeHDR(texCUBE(_Tex, direction), _Tex_HDR) * _Tint.rgb * unity_ColorSpaceDouble.rgb * _Exposure;
+            }
 
             struct Input { float4 vertex : POSITION; };
             struct Varyings { float4 position : SV_POSITION; float3 world : TEXCOORD0; UNITY_FOG_COORDS(1) };
@@ -58,13 +78,19 @@ Shader "Crashout/Harbor Ripples"
                 half3 environment = DecodeHDR(UNITY_SAMPLE_TEXCUBE(unity_SpecCube0, reflected), unity_SpecCube0_HDR);
                 half3 reflection = lerp(sky, environment, .45);
                 half fresnel = .04 + .96 * pow(1 - saturate(dot(normal, view)), 5);
-                half3 deep = half3(.025, .16, .20) + sin(ripple) * detail * half3(.003, .012, .014);
+                half3 background = OceanBackground(-view);
+                half3 deep = lerp(half3(.025, .16, .20), background, .35)
+                           + sin(ripple) * detail * half3(.003, .012, .014);
                 half3 color = lerp(deep, reflection, .22 + fresnel * .70);
                 half3 light = normalize(_WorldSpaceLightPos0.xyz);
                 half glint = pow(saturate(dot(normal, normalize(view + light))), lerp(36, 120, detail));
                 color += glint * _LightColor0.rgb * 1.5;
                 half4 output = half4(color, 1);
                 UNITY_APPLY_FOG(input.fogCoord, output);
+                // Match the skybox before the camera clips the surface, including from high jump views.
+                float depth = -mul(UNITY_MATRIX_V, float4(input.world, 1)).z;
+                float horizon = smoothstep(_ProjectionParams.z * .35, _ProjectionParams.z * .90, depth);
+                output.rgb = lerp(output.rgb, background, horizon);
                 return output;
             }
             ENDCG

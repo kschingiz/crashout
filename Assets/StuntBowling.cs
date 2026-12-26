@@ -90,6 +90,7 @@ public sealed class StuntBowling : MonoBehaviour
     const float MaxCarSpeed = 50f, RoadHalfWidth = 8f;
     const float AimTimeScale = .35f, FullHoldSeconds = 1f;
     const float RagdollGravityScale = .38f;
+    const float MaxRingRagdollSpeed = 75f;
     const float SettleSeconds = .7f, MaxLandingWait = 5f, ShotTimeoutSeconds = 15f;
     const float FullAimYaw = 8f;
     bool CanAim => phase is Phase.Ready or Phase.Driving;
@@ -112,6 +113,17 @@ public sealed class StuntBowling : MonoBehaviour
         Vector3 waterScale = harborWater.transform.localScale;
         harborWater.transform.localScale = new Vector3(waterScale.x * 4000f / harborWater.bounds.size.x,
             waterScale.y, waterScale.z * 4000f / harborWater.bounds.size.z);
+        var skybox = RenderSettings.skybox;
+        if (skybox && skybox.HasProperty("_Tex") && skybox.GetTexture("_Tex") is Cubemap panorama)
+        {
+            var ocean = new MaterialPropertyBlock();
+            harborWater.GetPropertyBlock(ocean);
+            ocean.SetTexture("_Tex", panorama);
+            ocean.SetColor("_Tint", skybox.GetColor("_Tint"));
+            ocean.SetFloat("_Exposure", skybox.GetFloat("_Exposure"));
+            ocean.SetFloat("_Rotation", skybox.GetFloat("_Rotation"));
+            harborWater.SetPropertyBlock(ocean);
+        }
         if (RingOfFire)
         {
             fireRings = new FireRingCourse(ringRims);
@@ -461,8 +473,16 @@ public sealed class StuntBowling : MonoBehaviour
         }
         foreach (var body in driver.Bodies)
         {
+            if (RingOfFire)
+            {
+                // Recover a caught limb gradually instead of catapulting the jointed body out of the rim.
+                body.maxDepenetrationVelocity = 3f;
+                body.maxLinearVelocity = MaxRingRagdollSpeed;
+                if (body.TryGetComponent<ConfigurableJoint>(out var joint)) joint.enablePreprocessing = false;
+            }
             var contact = body.gameObject.AddComponent<StuntBoneContact>();
             contact.Hit = BoneHit;
+            if (RingOfFire) contact.Stabilize = StabilizeRingImpact;
             if (body == driver.ChestBody)
                 contact.TorsoFront = body.transform.InverseTransformDirection(driver.Front);
         }
@@ -487,6 +507,14 @@ public sealed class StuntBowling : MonoBehaviour
         }
         stuntSound.Launch();
         BreakGlass();
+    }
+
+    void StabilizeRingImpact()
+    {
+        // The solver can exceed its pre-step speed cap while resolving a trapped limb.
+        if (phase != Phase.Flying) return;
+        foreach (var body in driver.Bodies)
+            body.linearVelocity = Vector3.ClampMagnitude(body.linearVelocity, MaxRingRagdollSpeed);
     }
 
     void BoneHit(string bone, float speed, float impulse, Vector3 point)
@@ -657,9 +685,8 @@ public sealed class StuntBowling : MonoBehaviour
         foreach (Rigidbody body in driver.Bodies)
         {
             Vector3 position = body.position;
-            Bounds water = harborWater.bounds;
-            if (position.y <= WaterLevel && position.x >= water.min.x && position.x <= water.max.x &&
-                position.z >= water.min.z && position.z <= water.max.z)
+            // The ocean continues beyond the finite mesh used to render it.
+            if (position.y <= WaterLevel)
             {
                 waterSplash = StuntWaterSplash.Create(driver.Bodies, position, WaterLevel, smokeMaterial);
                 landingJudged = true;
