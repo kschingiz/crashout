@@ -37,6 +37,8 @@ public sealed class StuntBowling : MonoBehaviour
     bool landingJudged;
     int RingBonus => (fireRings?.Hits ?? 0) * FireRingCourse.BonusPerRing;
     bool JumpEvent => jumpCourse != null || LongJump;
+    bool RampJump => JumpEvent && !Football && !RingOfFire && !Darts;
+    float RampEjectZ => (LongJump ? distanceOrigin.position.z : jumpCourse.LipZ) + 3f;
     [SerializeField] Transform car, seat, glass, fence, rack, backLimit;
     [SerializeField] Transform[] driverModels;
     [SerializeField] Rigidbody carBody;
@@ -423,17 +425,11 @@ public sealed class StuntBowling : MonoBehaviour
             }
             if (RingOfFire)
             {
-                float forward = Mathf.Lerp(40f, 56f, force);
-                foreach (var rim in ringRims)
-                {
-                    Vector3 centre = rim.transform.position;
-                    if (centre.z <= origin.z) continue;
-                    float time = Mathf.Max((centre.z - origin.z) / forward, .2f);
-                    float up = (centre.y - origin.y) / time - .5f * FlightGravity.y * time;
-                    float side = (centre.x - origin.x) / time + car.forward.x * 3f;
-                    return new Vector3(Mathf.Clamp(side, -7f, 7f), Mathf.Clamp(up, 8f, 32f), forward);
-                }
-                return new Vector3(car.forward.x * 3f, 10f, forward);
+                float charge = Mathf.Clamp01(force);
+                Vector3 ringHeading = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+                // Speed and charge create the arc; there is no correction toward a ring or target.
+                return Vector3.ProjectOnPlane(v, Vector3.up) * .65f + ringHeading * Mathf.Lerp(1f, 16f, charge)
+                    + Vector3.up * (Mathf.Clamp(v.y, -2f, 4f) * .25f + Mathf.Lerp(2.5f, 14.5f, charge));
             }
             if (LongJump)
                 return new Vector3(Mathf.Clamp(v.x, -2f, 2f), Mathf.Clamp(v.y, 0f, 16f) + 6f,
@@ -825,8 +821,14 @@ public sealed class StuntBowling : MonoBehaviour
         float stopZ = ejectAtFence ? fence.position.z - .1f - front :
             (RingOfFire ? distanceOrigin.position.z : runwayBounds.max.z) - front;
         bool pastLip = LongJump ? position.z >= distanceOrigin.position.z : jumpCourse && jumpCourse.PastLip(position);
-        if (JumpEvent && !Football && !RingOfFire && !Darts && (phase is Phase.Driving or Phase.Aiming) && pastLip)
+        if (RampJump && (phase is Phase.Ready or Phase.Driving or Phase.Aiming) && pastLip)
         {
+            // Cross a non-solid plane after takeoff, without putting a fence on the ramp.
+            if (position.z >= RampEjectZ)
+            {
+                Launch(phase == Phase.Aiming ? AimCharge : 0f);
+                return;
+            }
             bool grounded = false;
             foreach (var wheel in carController.wheels) grounded |= wheel.wheelCollider.isGrounded;
             if (!tookOff && position.y > 3f)
@@ -860,7 +862,7 @@ public sealed class StuntBowling : MonoBehaviour
         }
         // Include the contact margin: physics can stop the bumper just shy of the clamp.
         if (ejectAtFence && (phase is Phase.Ready or Phase.Driving or Phase.Aiming) && position.z >= stopZ - .04f)
-            Launch(Darts ? 0f : phase == Phase.Aiming ? AimCharge : .5f);
+            Launch(Darts ? 0f : phase == Phase.Aiming ? AimCharge : RingOfFire ? 0f : .5f);
 
         if (x == position.x && z == position.z) return;
 
