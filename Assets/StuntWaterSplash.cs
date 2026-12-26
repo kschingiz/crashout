@@ -13,15 +13,16 @@ public sealed class StuntWaterSplash : MonoBehaviour
     public static StuntWaterSplash Create(IReadOnlyList<Rigidbody> bodies, Vector3 point, float surface, Material particles)
     {
         var splash = new GameObject("Ragdoll water splash").AddComponent<StuntWaterSplash>();
-        splash.transform.position = new Vector3(point.x, surface + .04f, point.z);
+        splash.transform.position = new Vector3(point.x, surface + .12f, point.z);
         splash.bodies = bodies;
         splash.surface = surface;
         splash.startedAt = Time.time;
         splash.foam = new Material(particles);
+        splash.foam.mainTexture = Texture2D.whiteTexture;
         if (splash.foam.HasProperty("_TintColor")) splash.foam.SetColor("_TintColor", Color.white);
         if (splash.foam.HasProperty("_Color")) splash.foam.color = Color.white;
-        splash.Spray("Splash crown", 100, .75f, new Vector2(4f, 10f), new Vector2(.12f, .32f));
-        splash.Spray("Bubbles", 24, 2.5f, new Vector2(.1f, .45f), new Vector2(.08f, .2f));
+        splash.Spray("Splash crown", 48, .7f, new Vector2(4f, 10f), new Vector2(.07f, .16f));
+        splash.Spray("Bubbles", 12, .8f, new Vector2(.1f, .45f), new Vector2(.06f, .14f));
         for (int i = 0; i < splash.ripples.Length; i++)
         {
             var line = new GameObject("Expanding foam ripple").AddComponent<LineRenderer>();
@@ -71,7 +72,17 @@ public sealed class StuntWaterSplash : MonoBehaviour
         gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
             new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
         fade.color = gradient;
-        spray.GetComponent<ParticleSystemRenderer>().sharedMaterial = foam;
+        var shrink = spray.sizeOverLifetime;
+        shrink.enabled = true;
+        shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+        var renderer = spray.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = Resources.Load<Material>("StuntVfx/Droplet");
+        if (name != "Bubbles")
+        {
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.lengthScale = 2f;
+            renderer.velocityScale = .035f;
+        }
         spray.Play();
     }
 

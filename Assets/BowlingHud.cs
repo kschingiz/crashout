@@ -164,6 +164,14 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(rect, text, message);
     }
 
+    public void DrawAirSpeed(float right, float bottom, float kmh)
+    {
+        Rect rect = new(right - 150f, bottom - 56f, 150f, 56f);
+        Panel(rect);
+        GUI.Label(new Rect(rect.x, rect.y + 6f, rect.width, 16f), "FLIGHT SPEED", caption);
+        GUI.Label(new Rect(rect.x, rect.y + 23f, rect.width, 28f), $"{kmh:0} km/h", value);
+    }
+
     public void DrawSteerButton(Rect rect, bool right, bool pressed)
     {
         Panel(rect);
