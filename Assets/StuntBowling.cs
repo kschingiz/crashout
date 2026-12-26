@@ -58,7 +58,6 @@ public sealed class StuntBowling : MonoBehaviour
     Vector3 cameraFocus, cameraHeading, flightHeading;
     Vector2 cameraFraming;
     readonly RaycastHit[] cameraHits = new RaycastHit[64];
-    readonly Vector3[] airTargetCorners = new Vector3[8];
     float cameraLead, baseFieldOfView;
     float carSpeed, aimStartedAt, flightTime, fixedStep;
     static (int scene, int round, float total, float bestJump, Pose?[] rack)? nextRound;
@@ -133,22 +132,6 @@ public sealed class StuntBowling : MonoBehaviour
         if (jumpCourse) jumpCourse.EnableCatchSurface();
         if (Darts)
             foreach (var tile in dartboard.GetComponentsInChildren<DartTile>()) tile.Bind(this);
-        if (Darts || Football)
-        {
-            Bounds target;
-            if (Football)
-                target = new Bounds(football.transform.TransformPoint(new Vector3(0, 8f, 0)),
-                    Vector3.Scale(new Vector3(30f, 16f, .5f), football.transform.lossyScale));
-            else
-            {
-                var tiles = dartboard.GetComponentsInChildren<DartTile>();
-                target = tiles[0].GetComponent<Renderer>().bounds;
-                foreach (var tile in tiles) target.Encapsulate(tile.GetComponent<Renderer>().bounds);
-            }
-            for (int i = 0; i < airTargetCorners.Length; i++)
-                airTargetCorners[i] = target.center + Vector3.Scale(target.extents,
-                    new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-        }
         rigs = new BowlingDriverRig[driverModels.Length];
         SelectDriver();
         stuntSound = new StuntSound(gameObject, selectedDriver == 1);
@@ -1033,44 +1016,8 @@ public sealed class StuntBowling : MonoBehaviour
                 eye.y = Mathf.Max(eye.y, hit.point.y + clearance / hit.normal.y);
             }
         }
-        if (flying && phase == Phase.Flying && !waterSplash && (Darts || Football) &&
-            Vector3.Dot((airTargetCorners[0] + airTargetCorners[7]) * .5f - focus, flightHeading) > 0f)
-        {
-            FrameAirTarget(eye, focus);
-            return;
-        }
         cam.transform.position = eye;
         cam.transform.LookAt(LongJump && flying ? focus : cameraFocus + cameraHeading * cameraLead + (!flying && !tookOff ? shoulder : Vector3.zero));
-    }
-
-    void FrameAirTarget(Vector3 eye, Vector3 focus)
-    {
-        Vector3 target = (airTargetCorners[0] + airTargetCorners[7]) * .5f;
-        Vector3 direction = Vector3.Slerp((focus - eye).normalized, (target - eye).normalized, .55f).normalized;
-        Quaternion rotation = Quaternion.LookRotation(direction);
-        Quaternion inverse = Quaternion.Inverse(rotation);
-        float tangent = Mathf.Tan(72f * .5f * Mathf.Deg2Rad);
-        float retreat = 0f;
-        for (int i = 0; i < 10; i++)
-        {
-            Vector3 point = i < 8 ? airTargetCorners[i] : focus + Vector3.up * (i == 8 ? .9f : -.9f);
-            Vector3 local = inverse * (point - eye);
-            retreat = Mathf.Max(retreat, Mathf.Max(Mathf.Abs(local.y) / (tangent * .74f) - local.z,
-                Mathf.Abs(local.x) / (tangent * cam.aspect * .84f) - local.z));
-        }
-        // Fit the target even when the player steers to its edge at close range.
-        eye -= direction * Mathf.Max(retreat, 0f);
-        float required = Mathf.Tan(baseFieldOfView * .5f * Mathf.Deg2Rad);
-        for (int i = 0; i < 10; i++)
-        {
-            Vector3 point = i < 8 ? airTargetCorners[i] : focus + Vector3.up * (i == 8 ? .9f : -.9f);
-            Vector3 local = inverse * (point - eye);
-            float depth = Mathf.Max(local.z, .1f);
-            required = Mathf.Max(required, Mathf.Max(Mathf.Abs(local.y) / (depth * .74f),
-                Mathf.Abs(local.x) / (depth * cam.aspect * .84f)));
-        }
-        cam.transform.SetPositionAndRotation(eye, rotation);
-        cam.fieldOfView = Mathf.Clamp(2f * Mathf.Atan(required) * Mathf.Rad2Deg, baseFieldOfView, 72f);
     }
 
     Vector3 ClearCameraPosition(Vector3 focus, Vector3 eye, float clearance)

@@ -78,9 +78,8 @@ public static class ApplyGraphicsPolish
         int quality=QualitySettings.GetQualityLevel();
         for(int i=0;i<QualitySettings.names.Length;i++){QualitySettings.SetQualityLevel(i,false); QualitySettings.anisotropicFiltering=i<2?AnisotropicFiltering.Enable:AnisotropicFiltering.Disable;}
         QualitySettings.SetQualityLevel(quality,false);
-        PlayerSettings.bundleVersion="0.1.24"; PlayerSettings.Android.bundleVersionCode=25;
         AssetDatabase.SaveAssets();
-        return "Updated 11 flame emitters, painted props, beveled visual meshes, turf and surface filtering; v0.1.24 (25)";
+        return "Updated 11 flame emitters, painted props, beveled visual meshes, turf and surface filtering";
     }
     static Material Material(string path,string shader)
     {
