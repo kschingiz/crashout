@@ -72,7 +72,7 @@ public static class CheckAutomaticEjection
             Place(rings,new Vector3(0,1,fence.position.z-10),new Vector3(0,0,50));
             var weak=Velocity(0);var half=Velocity(.5f);var full=Velocity(1);
             float targetDistance=target.position.z-origin.z;
-            Check(Range(weak)<targetDistance*.4f&&Range(half)<targetDistance*.8f,"Uncharged/half-charge ring launch still reaches target");
+            Check(Range(weak)<targetDistance*.5f&&Range(half)<targetDistance*.8f,"Uncharged/half-charge ring launch still reaches target");
             Check(Mathf.Abs(Range(full)-targetDistance)<10f,"Charged high-speed ring launch cannot reach target");
             int cleared=0;
             foreach(var rim in rims)

@@ -427,9 +427,12 @@ public sealed class StuntBowling : MonoBehaviour
             {
                 float charge = Mathf.Clamp01(force);
                 Vector3 ringHeading = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+                Vector3 carry = Vector3.ProjectOnPlane(v, Vector3.up) * .65f;
+                float kick = Mathf.Max(Mathf.Lerp(1f, 16f, charge), 12f - Vector3.Dot(carry, ringHeading));
                 // Speed and charge create the arc; there is no correction toward a ring or target.
-                return Vector3.ProjectOnPlane(v, Vector3.up) * .65f + ringHeading * Mathf.Lerp(1f, 16f, charge)
-                    + Vector3.up * (Mathf.Clamp(v.y, -2f, 4f) * .25f + Mathf.Lerp(2.5f, 14.5f, charge));
+                // A minimum kick clears the fence even after the car has stopped against it.
+                return carry + ringHeading * kick
+                    + Vector3.up * (Mathf.Clamp(v.y, 0f, 4f) * .25f + Mathf.Lerp(9f, 14.5f, charge));
             }
             if (LongJump)
                 return new Vector3(Mathf.Clamp(v.x, -2f, 2f), Mathf.Clamp(v.y, 0f, 16f) + 6f,
