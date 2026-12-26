@@ -9,25 +9,29 @@ public static class FireRingVisuals
     {
         particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         var main=particles.main;
-        main.startLifetime=new ParticleSystem.MinMaxCurve(.55f,.8f);
-        main.maxParticles=160;
+        main.startLifetime=new ParticleSystem.MinMaxCurve(.38f,.65f);
+        main.maxParticles=180;
         main.startSpeed=new ParticleSystem.MinMaxCurve(.12f,.35f);
         main.startSize3D=true;
-        main.startSizeX=new ParticleSystem.MinMaxCurve(1.6f,2.2f);
-        main.startSizeY=new ParticleSystem.MinMaxCurve(2f,3.1f);
+        main.startSizeX=new ParticleSystem.MinMaxCurve(1.1f,1.6f);
+        main.startSizeY=new ParticleSystem.MinMaxCurve(1.5f,2.3f);
         main.startSizeZ=1f;
-        main.startColor=new Color(1f,.8f,.4f,1f);
+        main.startColor=Color.white;
         main.prewarm=true;
-        var emission=particles.emission;emission.rateOverTime=180;
+        var emission=particles.emission;emission.rateOverTime=240;
         var velocity=particles.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;
-        velocity.x=new ParticleSystem.MinMaxCurve(0f);velocity.y=new ParticleSystem.MinMaxCurve(1f);velocity.z=new ParticleSystem.MinMaxCurve(0f);
+        velocity.x=new ParticleSystem.MinMaxCurve(0f,0f);velocity.y=new ParticleSystem.MinMaxCurve(2.4f,3.6f);velocity.z=new ParticleSystem.MinMaxCurve(0f,0f);
+        var noiseMotion=particles.noise;noiseMotion.enabled=true;noiseMotion.separateAxes=true;
+        noiseMotion.strengthX=.35f;noiseMotion.strengthY=.2f;noiseMotion.strengthZ=.18f;
+        noiseMotion.frequency=.8f;noiseMotion.scrollSpeed=1.6f;noiseMotion.quality=ParticleSystemNoiseQuality.Low;
         var shrink=particles.sizeOverLifetime;shrink.enabled=true;
         shrink.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(new Keyframe(0,.8f),new Keyframe(.15f,1f),new Keyframe(1,.2f)));
         var fade=particles.colorOverLifetime;fade.enabled=true;
-        var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(.9f,0),new GradientAlphaKey(1,.12f),new GradientAlphaKey(.9f,.6f),new GradientAlphaKey(0,1)});fade.color=gradient;
+        var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1f,.45f,.1f),.65f),new GradientColorKey(new Color(.7f,.12f,.01f),1)},new[]{new GradientAlphaKey(.9f,0),new GradientAlphaKey(1,.12f),new GradientAlphaKey(.9f,.6f),new GradientAlphaKey(0,1)});fade.color=gradient;
         var renderer=particles.GetComponent<ParticleSystemRenderer>();
-        renderer.sharedMaterial=material;renderer.renderMode=ParticleSystemRenderMode.VerticalBillboard;
-        renderer.pivot=new Vector3(0,.3f,0);
+        renderer.sharedMaterial=material;renderer.renderMode=ParticleSystemRenderMode.Stretch;
+        renderer.lengthScale=1.6f;renderer.velocityScale=.12f;
+        renderer.pivot=new Vector3(0,.08f,0);
         renderer.sortMode=ParticleSystemSortMode.Distance;
         EditorUtility.SetDirty(particles);EditorUtility.SetDirty(renderer);
     }
@@ -51,14 +55,10 @@ public static class FireRingVisuals
         }
         var material=AssetDatabase.LoadAssetAtPath<Material>("Assets/BowlingMaterials/Ring flame.mat");
         if(!material)throw new InvalidOperationException("Ring flame material is missing");
-        const string flamePath="Assets/BowlingMaterials/Turbulent flame.png";
-        var importer=(TextureImporter)AssetImporter.GetAtPath(flamePath);
-        importer.alphaIsTransparency=true;importer.wrapMode=TextureWrapMode.Clamp;importer.maxTextureSize=512;
-        importer.mipmapEnabled=true;importer.SaveAndReimport();
-        AssetDatabase.ImportAsset(flamePath,ImportAssetOptions.ForceSynchronousImport);
-        var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(flamePath);
-        if(!texture)throw new InvalidOperationException("Flame texture failed to import");
-        material.SetTexture("_MainTex",texture);
+        var serialized=new SerializedObject(material);
+        var textures=serialized.FindProperty("m_SavedProperties.m_TexEnvs");
+        for(int i=textures.arraySize-1;i>=0;i--)if(textures.GetArrayElementAtIndex(i).FindPropertyRelative("first").stringValue=="_MainTex")textures.DeleteArrayElementAtIndex(i);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
         material.SetTexture("_Noise",noise);EditorUtility.SetDirty(material);
         return material;
     }

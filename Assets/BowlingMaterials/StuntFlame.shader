@@ -1,6 +1,6 @@
 Shader "Crashout/Stunt flame"
 {
-    Properties { _MainTex("Flame",2D)="white"{} _Noise("Turbulence",2D)="gray"{} }
+    Properties { _Noise("Turbulence",2D)="gray"{} }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
@@ -15,7 +15,7 @@ Shader "Crashout/Stunt flame"
             #pragma fragment frag
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
-            sampler2D _MainTex, _Noise;
+            sampler2D _Noise;
             struct appdata { float4 vertex:POSITION; fixed4 color:COLOR; float2 uv:TEXCOORD0; };
             struct v2f { float4 pos:SV_POSITION; fixed4 color:COLOR; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; UNITY_FOG_COORDS(2) };
             v2f vert(appdata v)
@@ -26,16 +26,21 @@ Shader "Crashout/Stunt flame"
             half4 frag(v2f i):SV_Target
             {
                 float y=i.uv.y;
-                float2 flow=float2(i.world.x*.47+i.world.z*.31,i.world.y*.65-_Time.y*1.65);
-                float2 large=tex2D(_Noise,flow*.43).rg;
-                float fine=tex2D(_Noise,flow*1.17+float2(.17,-_Time.y*.23)).b;
-                float2 uv=i.uv;
-                uv.x+=(large.g-.5)*(.08+y*.15);
-                uv.y+=(large.r-.5)*.13*y;
-                half4 flame=tex2D(_MainTex,uv);
-                float alpha=saturate(flame.a*1.12)*i.color.a*smoothstep(0,.045,y)*(1-smoothstep(.96,1,y));
-                // RGB comes from the detailed flame asset; particle alpha supplies lifetime fading.
-                half4 c=half4(flame.rgb*(1.15+fine*.35),alpha);
+                float2 flow=float2(i.world.x*.85+i.world.z*.49,i.world.y*.9-_Time.y*2.7);
+                float2 coarse=tex2D(_Noise,flow*.65).rg;
+                float fine=tex2D(_Noise,flow*1.8+float2(.17,-_Time.y*.5)).b;
+                float n=saturate((coarse.r-.5)*4+.5);
+                float detail=saturate((fine-.5)*4+.5);
+                float2 p=(i.uv-float2(.5,.43))*float2(2,1.65);
+                p.x+=(coarse.g-.5)*1.1*y;
+                float density=.86-length(p)+(n-.5)*.65+(detail-.5)*.2;
+                float alpha=smoothstep(0,.48,density)*i.color.a*
+                    smoothstep(0,.08,y)*(1-smoothstep(.9,1,y));
+                float heat=saturate(density*1.05+(1-y)*.08);
+                half3 color=lerp(half3(.9,.025,.001),half3(1.6,.29,.008),smoothstep(0,.45,heat));
+                color=lerp(color,half3(2.0,1.1,.12),smoothstep(.5,.95,heat));
+                color=lerp(color,half3(2.3,1.9,.8),smoothstep(.94,1,heat));
+                half4 c=half4(color*i.color.rgb,alpha);
                 UNITY_APPLY_FOG(i.fogCoord,c);
                 c.rgb*=alpha;
                 return c;
