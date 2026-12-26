@@ -57,6 +57,14 @@ public static class CheckStuntRecordsRounds
                         typeof(FootballCourse).GetProperty("Points", flags).SetValue(football, round * 100);
                         points = round * 100;
                     }
+                    else if (stunt == StuntMenu.Stunt.FreeFall)
+                    {
+                        var course=(FreeFallCourse)type.GetField("freeFall",flags).GetValue(game);
+                        typeof(FreeFallCourse).GetProperty("BonusScore",flags).SetValue(course,round*125);
+                        var rig=type.GetField("driver",flags).GetValue(game);
+                        foreach(Rigidbody body in (System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig))body.isKinematic=false;
+                        points=round*125;
+                    }
                     else if (stunt == StuntMenu.Stunt.Darts)
                     {
                         Set("dartPoints", round * 50);
@@ -90,7 +98,7 @@ public static class CheckStuntRecordsRounds
             }
             // Leave the final result visible long enough for presentation to finish.
             await Task.Delay(1200);
-            return "PASS: real FinishShot and scene reloads across all 18 rounds; exact single-round/match/measurement records; no early match writes or duplicate callbacks";
+            return "PASS: real FinishShot and scene reloads across all 21 rounds; exact single-round/match/measurement records; no early match writes or duplicate callbacks";
         }
         finally
         {

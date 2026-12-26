@@ -5,6 +5,8 @@ using UnityEngine.SceneManagement;
 
 public sealed class StuntBowling : MonoBehaviour
 {
+    [SerializeField] FreeFallCourse freeFall;
+    bool FreeFall => freeFall != null;
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
     [SerializeField] HighJumpCourse jumpCourse;
@@ -23,7 +25,7 @@ public sealed class StuntBowling : MonoBehaviour
     StuntWaterSplash waterSplash;
     float jumpMetres, bestJump, showResultAt;
     string recordNotice;
-    StuntMenu.Stunt RecordStunt => Football ? StuntMenu.Stunt.Football : Darts ? StuntMenu.Stunt.Darts :
+    StuntMenu.Stunt RecordStunt => FreeFall ? StuntMenu.Stunt.FreeFall : Football ? StuntMenu.Stunt.Football : Darts ? StuntMenu.Stunt.Darts :
         RingOfFire ? StuntMenu.Stunt.RingOfFire : LongJump ? StuntMenu.Stunt.LongJump :
         JumpEvent ? StuntMenu.Stunt.HighJump : StuntMenu.Stunt.Bowling;
     bool Darts => dartboard != null;
@@ -36,8 +38,8 @@ public sealed class StuntBowling : MonoBehaviour
     int targetBonus;
     bool landingJudged;
     int RingBonus => (fireRings?.Hits ?? 0) * FireRingCourse.BonusPerRing;
-    bool JumpEvent => jumpCourse != null || LongJump;
-    bool RampJump => JumpEvent && !Football && !RingOfFire && !Darts;
+    bool JumpEvent => jumpCourse != null || LongJump || FreeFall;
+    bool RampJump => JumpEvent && !FreeFall && !Football && !RingOfFire && !Darts;
     float RampEjectZ => (LongJump ? distanceOrigin.position.z : jumpCourse.LipZ) + 3f;
     [SerializeField] Transform car, seat, glass, fence, rack, backLimit;
     [SerializeField] Transform[] driverModels;
@@ -110,6 +112,7 @@ public sealed class StuntBowling : MonoBehaviour
             glass = model.Find("Windshield");
             seat.localPosition = glass.localPosition + model.localPosition + new Vector3(0, -.58f, -.48f);
         }
+        if (FreeFall) car.position = freeFall.SpawnPoint;
         arc.enabled = false;
         harborWater = GameObject.Find("Harbor basin").GetComponent<Renderer>();
         Vector3 waterScale = harborWater.transform.localScale;
@@ -168,8 +171,17 @@ public sealed class StuntBowling : MonoBehaviour
         goAt = Time.unscaledTime + CountdownSeconds;
         fixedStep = Time.fixedDeltaTime;
         baseFieldOfView = cam.fieldOfView;
-        SetUpWheelDust();
-        SetUpExhaust(model);
+        if (FreeFall)
+        {
+            Launch(0f);
+            freeFall.Prepare(this, driver.Bodies, driver.IgnoreCollisionWith, (_, _) => stuntSound.RingPassed(), stuntSound.Land);
+            foreach (var body in driver.Bodies) body.isKinematic = true;
+            phase = Phase.Countdown;
+            car.gameObject.SetActive(false);
+            cam.farClipPlane = 700f;
+            cam.nearClipPlane = .12f;
+        }
+        else { SetUpWheelDust(); SetUpExhaust(model); }
         Follow(true);
     }
 
@@ -401,6 +413,7 @@ public sealed class StuntBowling : MonoBehaviour
 
     Vector3 LaunchVelocity(Vector3 origin, float force)
     {
+        if (FreeFall) return Vector3.down * 8f;
         if (Football)
         {
             float charge = Mathf.Clamp01(force);
@@ -461,7 +474,7 @@ public sealed class StuntBowling : MonoBehaviour
         aimFinger = -1;
         ResetControls();
         ejected = true;
-        driver.Launch(velocity, carBody);
+        driver.Launch(velocity, carBody, FreeFall);
         if (RingOfFire && origin.z >= fence.position.z - 4f)
         {
             // A tumbling pose can start with its legs inside the fence at impact.
@@ -472,7 +485,7 @@ public sealed class StuntBowling : MonoBehaviour
         }
         foreach (var body in driver.Bodies)
         {
-            if (RingOfFire)
+            if (RingOfFire || FreeFall)
             {
                 // Recover a caught limb gradually instead of catapulting the jointed body out of the rim.
                 body.maxDepenetrationVelocity = 3f;
@@ -535,10 +548,11 @@ public sealed class StuntBowling : MonoBehaviour
 
     internal bool ScoreDartTile(DartTile tile, Rigidbody hitter, int points, float speed)
     {
-        if (!Darts || phase != Phase.Flying || !hitter || speed < 1f) return false;
+        if ((!Darts && !FreeFall) || phase != Phase.Flying || !hitter || speed < 1f) return false;
         foreach (var body in driver.Bodies)
         {
             if (hitter != body) continue;
+            if (FreeFall) return freeFall.DartHit(tile, points);
             // A broken panel must not trap another limb or kick the ragdoll back into the board.
             foreach (Collider collider in tile.GetComponentsInChildren<Collider>())
                 driver.IgnoreCollisionWith(collider);
@@ -575,6 +589,16 @@ public sealed class StuntBowling : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (FreeFall)
+        {
+            if (phase != Phase.Flying) return;
+            freeFall.Step(previousChest, driver.ChestBody.position, driver.Bodies, stick, !freeFall.Landed && !waterSplash);
+            previousChest = driver.ChestBody.position;
+            if (freeFall.Landed)
+                foreach (var body in driver.Bodies) if (!body.isKinematic) body.AddForce(Physics.gravity, ForceMode.Acceleration);
+            UpdateShot();
+            return;
+        }
         bool boost = NitroActive;
         carController.DriveBowling(boost ? 1f : throttle, steering, Mathf.Max(0f, -stick.y), boost);
         ApplyRoadMotion();
@@ -635,6 +659,18 @@ public sealed class StuntBowling : MonoBehaviour
         if (waterSplash)
         {
             if (waterSplash.Finished) FinishShot();
+            return;
+        }
+        if (FreeFall)
+        {
+            if (!float.IsPositiveInfinity(landingDetector.LandedAt)) freeFall.Land(landingDetector.LandingPoint);
+            else if (driver.ChestBody.position.y <= WaterLevel)
+            {
+                waterSplash = StuntWaterSplash.Create(driver.Bodies, driver.ChestBody.position, WaterLevel, smokeMaterial);
+                stuntSound.Splash();
+            }
+            if ((freeFall.Landed && Time.fixedTime - freeFall.LandedAt > 1.3f && !boneDamage.HasPresentation) || flightTime > 40f)
+                FinishShot();
             return;
         }
         if (Football)
@@ -716,7 +752,12 @@ public sealed class StuntBowling : MonoBehaviour
         Clock(1f);
         if (ejected) StopDriver();
         float previousScore = totalScore;
-        if (Football)
+        if (FreeFall)
+        {
+            totalScore += freeFall.Score;
+            showResultAt = Time.time + .25f;
+        }
+        else if (Football)
         {
             totalScore += football.Points;
             showResultAt = Time.time + .9f;
@@ -933,6 +974,16 @@ public sealed class StuntBowling : MonoBehaviour
             if (boneDamage.Tick(Time.unscaledDeltaTime)) stuntSound.BoneBreak();
             Clock(boneDamage.Remaining > 0f ? .18f : 1f);
         }
+        if (FreeFall)
+        {
+            if (phase == Phase.Countdown && Time.unscaledTime >= goAt)
+            {
+                phase = Phase.Flying;
+                foreach (var body in driver.Bodies) { body.isKinematic = false; body.linearVelocity = Vector3.down * 8f; }
+            }
+            ReadFreeFallInput();
+            return;
+        }
         stuntSound.UpdateEngine(carBody.linearVelocity.magnitude, NitroActive ? 1f : throttle, ejected);
         ReadNudge();
         carSpeed = Vector3.Dot(carBody.linearVelocity, car.forward);
@@ -968,6 +1019,14 @@ public sealed class StuntBowling : MonoBehaviour
     void Follow(bool snap)
     {
         bool flying = ejected;
+        if (FreeFall)
+        {
+            Vector3 fallFocus = driver.Chest.position;
+            cam.transform.position = fallFocus + new Vector3(0f, 3.8f, -2.4f);
+            cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -12f, 5f));
+            cam.fieldOfView = 62f;
+            return;
+        }
         if (Football && flying && football.Points > 0 && !waterSplash)
         {
             float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
@@ -1123,6 +1182,41 @@ public sealed class StuntBowling : MonoBehaviour
         if (aimFinger != -1 && !aimFingerFound) CancelAim();
     }
 
+    Vector2 FreeFallPad
+    {
+        get
+        {
+            Rect safe = Screen.safeArea;
+            return new Vector2(safe.xMin / GuiScale + 70f, (Screen.height - safe.yMin) / GuiScale - 96f);
+        }
+    }
+    void ReadFreeFallInput()
+    {
+        if (phase != Phase.Flying || freeFall.Landed || waterSplash) { stick = Vector2.zero; return; }
+        Vector2 origin = FreeFallPad;
+        bool found = false;
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            Vector2 point = new Vector2(touch.position.x, Screen.height - touch.position.y) / GuiScale;
+            if (touch.phase == TouchPhase.Began && driveFinger == -1 && Vector2.Distance(point, origin) < 65f) driveFinger = touch.fingerId;
+            if (touch.fingerId != driveFinger) continue;
+            found = touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled);
+            if (found) stick = Vector2.ClampMagnitude(new Vector2(point.x - origin.x, origin.y - point.y) / StickTravel, 1f);
+        }
+        if (driveFinger >= 0 && !found) { driveFinger = -1; stick = Vector2.zero; }
+        if (Application.isMobilePlatform) return;
+        Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / GuiScale;
+        if (Input.GetMouseButtonDown(0) && Vector2.Distance(mouse, origin) < 65f) driveFinger = -2;
+        if (driveFinger == -2)
+        {
+            if (Input.GetMouseButton(0)) stick = Vector2.ClampMagnitude(new Vector2(mouse.x - origin.x, origin.y - mouse.y) / StickTravel, 1f);
+            else { driveFinger = -1; stick = Vector2.zero; }
+        }
+        else stick = Vector2.ClampMagnitude(new Vector2((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f),
+            (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f)), 1f);
+    }
+
     void AdvanceRound()
     {
         int sceneIndex = gameObject.scene.buildIndex;
@@ -1156,12 +1250,14 @@ public sealed class StuntBowling : MonoBehaviour
         if (!JumpEvent && knockedDown != null)
             foreach (bool hit in knockedDown)
                 if (hit) roundHits++;
-        if (Football) hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore, "GOAL", football.Points.ToString());
+        if (FreeFall) hud.DrawFreeFallScore(leftEdge, top, phase == Phase.Result ? totalScore : totalScore + freeFall.Score,
+            driver == null ? FreeFallCourse.SpawnHeight : Mathf.Max(0f, driver.Chest.position.y - runwayBounds.max.y), boneDamage.Count);
+        else if (Football) hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore, "GOAL", football.Points.ToString());
         else if (Darts) hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore, "TILES", dartTilesHit.ToString());
         else
             hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore,
                 RingOfFire ? "RINGS" : JumpEvent ? "MAX JUMP" : "PINS DOWN", fireRings != null ? $"{fireRings.Hits}/{fireRings.Count}" : JumpEvent ? $"{bestJump:0.#} m" : $"{roundHits}/{(playing ? pinsAtRoundStart : pins.Length)}");
-        if (phase != Phase.Result && boneDamage.Remaining <= 0f)
+        if (!FreeFall && phase != Phase.Result && boneDamage.Remaining <= 0f)
         {
             if (ejected)
             {
@@ -1197,13 +1293,42 @@ public sealed class StuntBowling : MonoBehaviour
             GUI.matrix = matrix;
             return;
         }
+        if (FreeFall)
+        {
+            hud.DrawPrompt(new Rect(center.x - 75f, top, 150f, 30f), $"FREE FALL · {round}/{RoundsPerMatch}");
+            if (Time.time < freeFall.NoticeUntil) hud.DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), freeFall.Notice);
+            if (phase == Phase.Flying && !freeFall.Landed && !waterSplash)
+            {
+                int markers = 0;
+                foreach (var obstacle in freeFall.Obstacles)
+                {
+                    if (!obstacle.gameObject.activeInHierarchy || obstacle.Scored) continue;
+                    Vector3 point = cam.WorldToScreenPoint(obstacle.transform.position);
+                    if (point.z <= 0f || point.x < 0 || point.x > Screen.width || point.y < 45f || point.y > Screen.height - 100f) continue;
+                    if (markers++ >= 2) break;
+                    string label = obstacle.Kind == FreeFallObstacle.Type.Ring ? "RING +250" : obstacle.Kind == FreeFallObstacle.Type.Dartboard ? "BULLSEYE +500" : "CRATE +100";
+                    float radius = obstacle.Kind == FreeFallObstacle.Type.Crate ? 1.8f : 5.5f;
+                    float extent = Mathf.Abs(cam.WorldToScreenPoint(obstacle.transform.position + cam.transform.right * radius).x - point.x);
+                    float labelY = (Screen.height - point.y + extent) / GuiScale + 3f;
+                    Rect marker = new Rect(Mathf.Clamp(point.x / GuiScale - 55f, leftEdge, rightEdge - 110f), labelY, 110f, 18f);
+                    Rect pad = new Rect(FreeFallPad.x - 65f, FreeFallPad.y - 65f, 130f, 130f);
+                    if (labelY < bottom - 40f && !marker.Overlaps(pad)) hud.DrawFreeFallMarker(marker, label);
+                }
+                Vector3 landing = cam.WorldToScreenPoint(freeFall.TargetPoint);
+                if (landing.z > 0f && landing.y > 70f && landing.y < Screen.height - 100f)
+                    hud.DrawFreeFallMarker(new Rect(Mathf.Clamp(landing.x / GuiScale - 65f, leftEdge, rightEdge - 130f), (Screen.height - landing.y) / GuiScale + 20f, 130f, 18f), "LANDING TARGET");
+                hud.DrawDrivePad(FreeFallPad, stick, StickTravel);
+                hud.DrawPrompt(new Rect(FreeFallPad.x - 55f, FreeFallPad.y + 58f, 110f, 22f), "AIR STEER");
+                hud.DrawPrompt(new Rect(rightEdge - 140f, bottom - 35f, 140f, 35f), $"TARGET {freeFall.DistanceToTarget(driver.Chest.position):0.0} m");
+            }
+        }
         if (waterSplash && phase == Phase.Flying)
             hud.DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");
         else if (Football && phase == Phase.Flying && Time.time < bonusUntil)
             hud.DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), $"{football.Result} +{football.Points}");
         if (!waterSplash && Darts && phase == Phase.Flying && Time.time < bonusUntil)
             hud.DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), $"{dartPoints} POINTS");
-        if (!waterSplash && JumpEvent && !Darts && !Football && ejected && phase == Phase.Flying)
+        if (!FreeFall && !waterSplash && JumpEvent && !Darts && !Football && ejected && phase == Phase.Flying)
             hud.DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), Time.time < bonusUntil
                 ? (targetBonus > 0 ? $"TARGET +{targetBonus}" : $"RING +{FireRingCourse.BonusPerRing}") : $"{jumpMetres:F1} m");
         if (canDrive)
@@ -1222,7 +1347,7 @@ public sealed class StuntBowling : MonoBehaviour
             }
         }
 
-        if (CanNudge)
+        if (!FreeFall && CanNudge)
         {
             if (mobile)
             {
@@ -1250,7 +1375,8 @@ public sealed class StuntBowling : MonoBehaviour
         if (phase == Phase.Countdown || (canDrive && untilGo > -ShowGoSeconds))
             hud.DrawCountdown(center, untilGo);
         else if (phase == Phase.Result && Time.time >= showResultAt &&
-                 (Football ? hud.DrawFootballResult(resultCenter, waterSplash ? "SPLASH!" : football.Result, football.Points, totalScore, MatchFinished) :
+                 (FreeFall ? hud.DrawFreeFallResult(resultCenter, freeFall.BonusScore, freeFall.LandingScore, totalScore, MatchFinished) :
+                  Football ? hud.DrawFootballResult(resultCenter, waterSplash ? "SPLASH!" : football.Result, football.Points, totalScore, MatchFinished) :
                   Darts ? hud.DrawDartsResult(resultCenter, dartPoints, totalScore, MatchFinished) :
                   JumpEvent ? hud.DrawJumpResult(resultCenter, jumpMetres, bestJump, totalScore, MatchFinished, LongJump, RingOfFire, RingBonus, targetBonus) :
                  hud.DrawResult(resultCenter, pinsDown, pinsAtRoundStart, PointsPerPin, MatchFinished, Mathf.RoundToInt(totalScore))))

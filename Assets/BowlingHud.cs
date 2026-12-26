@@ -198,6 +198,24 @@ public sealed class BowlingHud : MonoBehaviour
         return TextButton(new Rect(rect.x + 37f, rect.y + 183f, 180f, 34f), "MAIN MENU", false);
     }
 
+    public void DrawFreeFallMarker(Rect rect, string text) { Panel(rect); GUI.Label(rect, text, caption); }
+    public void DrawFreeFallScore(float x, float y, float score, float altitude, int broken)
+    {
+        Panel(new Rect(x, y, 276f, 50f));
+        ScoreCell(x, y, 92f, "SCORE", $"{score:0}");
+        ScoreCell(x + 92f, y, 92f, "ALTITUDE", $"{altitude:0} m");
+        ScoreCell(x + 184f, y, 92f, "BONES", $"{broken}/12");
+    }
+    public bool DrawFreeFallResult(Vector2 center, int bonuses, int landing, float total, bool lastRound)
+    {
+        Rect rect = ResultRect(center); Panel(rect);
+        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "FREE FALL", caption);
+        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{bonuses + landing} POINTS", speed);
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f), $"Bonuses {bonuses}   Landing {landing}", message);
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f), $"Total score {total:0}", message);
+        return ContinueButton(rect, lastRound);
+    }
+
     public bool DrawFootballResult(Vector2 center, string result, int points, float total, bool lastRound)
     {
         Rect rect = ResultRect(center);

@@ -9,12 +9,12 @@ using UnityEngine.UI;
 public sealed class StuntMenu : MonoBehaviour
 {
     enum Page { Driver, Car, Stunt }
-    public enum Stunt { Bowling, HighJump, LongJump, RingOfFire, Darts, Football }
+    public enum Stunt { Bowling, HighJump, LongJump, RingOfFire, Darts, Football, FreeFall }
     public static Stunt SelectedStunt { get; private set; } = Stunt.Football;
 
     readonly string[] driverNames = { "DAN", "ELLA" };
-    readonly string[] stuntNames = { "BOWLING", "HIGH JUMP", "LONG JUMP", "RING OF FIRE", "DARTS", "FOOTBALL" };
-    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire };
+    readonly string[] stuntNames = { "BOWLING", "HIGH JUMP", "LONG JUMP", "RING OF FIRE", "DARTS", "FOOTBALL", "FREE FALL" };
+    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire, Stunt.FreeFall };
     readonly Dictionary<string, Sprite> art = new();
     [SerializeField] Texture2D ringOfFirePreview, dartsPreview;
     StuntLoadout loadout;
@@ -313,6 +313,7 @@ public sealed class StuntMenu : MonoBehaviour
         Crop("Portrait" + driver, 609, 231, 50, 55);
         Label(driverNames[driver], 745, 231, 190, 62, 40);
         Plate("EditIcon", 888, 231, 43, 43);
+        if (SelectedStunt == Stunt.FreeFall) { Label("SKYDIVE · NO CAR", 1160, 234, 424, 76, 33); return; }
         Click(Plate("DarkTab", 1160, 234, 424, 76), () => Show(Page.Car));
         Plate(CarArt(car), 1018, 231, 99, 52).preserveAspect = true;
         Label(loadout.cars[car].name.ToUpperInvariant(), 1182, 231, 215, 62, 40);
