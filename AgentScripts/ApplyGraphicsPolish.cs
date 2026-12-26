@@ -15,7 +15,8 @@ public static class ApplyGraphicsPolish
         AssetDatabase.Refresh();
         System.IO.Directory.CreateDirectory("Assets/Resources/StuntVfx");
         var droplet = Material("Assets/Resources/StuntVfx/Droplet.mat", "Crashout/Stunt droplet");
-        var flame = Material(Folder+"Ring flame.mat", "Crashout/Stunt flame");
+        Material(Folder+"Ring flame.mat", "Crashout/Stunt flame");
+        var flame = FireRingVisuals.Material();
         var steel = Material(Folder+"Worn ring steel.mat", "Crashout/Painted steel");
         steel.color = new Color(.24f,.29f,.31f);
         steel.SetTexture("_WearTex",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"Chipped dock enamel.png"));
@@ -46,17 +47,7 @@ public static class ApplyGraphicsPolish
                 {
                     foreach(var p in objects.Select(t=>t.GetComponent<ParticleSystem>()).Where(p=>p&&p.name=="Flames"))
                     {
-                        var main=p.main; main.startLifetime=new ParticleSystem.MinMaxCurve(.4f,.7f); main.maxParticles=80;
-                        main.startSpeed=new ParticleSystem.MinMaxCurve(.15f,.45f);
-                        main.startSize3D=true; main.startSizeX=new ParticleSystem.MinMaxCurve(.8f,1.3f); main.startSizeY=new ParticleSystem.MinMaxCurve(1.5f,2.3f); main.startSizeZ=1f;
-                        main.startColor=Color.white;
-                        var emission=p.emission; emission.rateOverTime=80;
-                        var velocity=p.velocityOverLifetime; velocity.enabled=true; velocity.space=ParticleSystemSimulationSpace.World;
-                        velocity.x=new ParticleSystem.MinMaxCurve(0f); velocity.y=new ParticleSystem.MinMaxCurve(1.4f); velocity.z=new ParticleSystem.MinMaxCurve(0f);
-                        var shrink=p.sizeOverLifetime; shrink.enabled=true; shrink.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(new Keyframe(0,.55f),new Keyframe(.2f,1f),new Keyframe(1,0)));
-                        var fade=p.colorOverLifetime; fade.enabled=true;
-                        var gradient=new Gradient(); gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.12f),new GradientAlphaKey(0,1)}); fade.color=gradient;
-                        var renderer=p.GetComponent<ParticleSystemRenderer>(); renderer.sharedMaterial=flame; renderer.renderMode=ParticleSystemRenderMode.VerticalBillboard;
+                        FireRingVisuals.Apply(p, flame);
                     }
                     foreach(var r in objects.Select(t=>t.GetComponent<Renderer>()).Where(r=>r&&r.sharedMaterial&&r.sharedMaterial.name=="Steel")) r.sharedMaterial=steel;
                     foreach(var rim in objects.Select(t=>t.GetComponent<LineRenderer>()).Where(r=>r&&r.name.StartsWith("Fire ring "))) rim.sharedMaterial=hotSteel;
