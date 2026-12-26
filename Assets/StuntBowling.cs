@@ -22,6 +22,10 @@ public sealed class StuntBowling : MonoBehaviour
     float WaterLevel => harborWater.transform.TransformPoint(Vector3.up * .5f).y;
     StuntWaterSplash waterSplash;
     float jumpMetres, bestJump, showResultAt;
+    string recordNotice;
+    StuntMenu.Stunt RecordStunt => Football ? StuntMenu.Stunt.Football : Darts ? StuntMenu.Stunt.Darts :
+        RingOfFire ? StuntMenu.Stunt.RingOfFire : LongJump ? StuntMenu.Stunt.LongJump :
+        JumpEvent ? StuntMenu.Stunt.HighJump : StuntMenu.Stunt.Bowling;
     bool Darts => dartboard != null;
     bool LongJump => distanceOrigin != null;
     bool RingOfFire => ringRims != null && ringRims.Length > 0;
@@ -685,48 +689,52 @@ public sealed class StuntBowling : MonoBehaviour
         boneDamage.EndPresentation();
         Clock(1f);
         if (ejected) StopDriver();
+        float previousScore = totalScore;
         if (Football)
         {
             totalScore += football.Points;
             showResultAt = Time.time + .9f;
-            phase = Phase.Result;
-            return;
         }
-        if (Darts)
+        else if (Darts)
         {
             totalScore += dartPoints;
             showResultAt = Time.time + .9f;
-            phase = Phase.Result;
-            return;
         }
-        if (JumpEvent)
+        else if (JumpEvent)
         {
             jumpMetres = Mathf.Round(jumpMetres * 10f) / 10f;
             bestJump = Mathf.Max(bestJump, jumpMetres);
             totalScore = Mathf.Round((totalScore + jumpMetres + RingBonus + targetBonus) * 10f) / 10f;
             showResultAt = Time.time + .9f;
-            phase = Phase.Result;
-            return;
         }
-        UpdateFallenPins();
-        remainingRack = new Pose?[pins.Length];
-        pinsDown = 0;
-        for (int i = 0; i < pins.Length; i++)
+        else
         {
-            Rigidbody pin = pins[i];
-            if (!pinsInRound[i]) continue;
-            if (knockedDown[i])
-                pinsDown++;
-            else
-                remainingRack[i] = new Pose(pin.position, pin.rotation);
-            if (!pin.gameObject.activeInHierarchy || pin.isKinematic) continue;
-            // Freeze the scoring snapshot so a survivor cannot fall away behind the results panel.
-            pin.linearVelocity = pin.angularVelocity = Vector3.zero;
-            pin.collisionDetectionMode = CollisionDetectionMode.Discrete;
-            pin.isKinematic = true;
+            UpdateFallenPins();
+            remainingRack = new Pose?[pins.Length];
+            pinsDown = 0;
+            for (int i = 0; i < pins.Length; i++)
+            {
+                Rigidbody pin = pins[i];
+                if (!pinsInRound[i]) continue;
+                if (knockedDown[i])
+                    pinsDown++;
+                else
+                    remainingRack[i] = new Pose(pin.position, pin.rotation);
+                if (!pin.gameObject.activeInHierarchy || pin.isKinematic) continue;
+                // Freeze the scoring snapshot so a survivor cannot fall away behind the results panel.
+                pin.linearVelocity = pin.angularVelocity = Vector3.zero;
+                pin.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                pin.isKinematic = true;
+            }
+            totalScore += RoundPoints;
         }
-        totalScore += RoundPoints;
         phase = Phase.Result;
+        var changes = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
+            Mathf.Round((totalScore - previousScore) * 10f) / 10f, MatchFinished ? totalScore : null);
+        recordNotice = changes == StuntRecords.Change.None ? null :
+            (changes.HasFlag(StuntRecords.Change.Measurement) ? "NEW JUMP BEST!  " : "") +
+            (changes.HasFlag(StuntRecords.Change.RoundScore) ? "NEW ROUND BEST!  " : "") +
+            (changes.HasFlag(StuntRecords.Change.MatchScore) ? "NEW MATCH BEST!" : "");
     }
 
     bool BodiesSettled(IReadOnlyList<Rigidbody> bodies, bool ignoreLostPins = false)
@@ -1193,7 +1201,10 @@ public sealed class StuntBowling : MonoBehaviour
         }
         Vector2 resultCenter = center + Vector2.right * 95f;
         if (phase == Phase.Result && Time.time >= showResultAt)
+        {
             hud.DrawBoneMap(new Rect(center.x - 290f, center.y - 146f, 240f, 292f), boneDamage);
+            hud.DrawRecords(resultCenter, StuntRecords.Shared.Summary(RecordStunt), recordNotice);
+        }
         float untilGo = goAt - Time.unscaledTime;
         if (phase == Phase.Countdown || (canDrive && untilGo > -ShowGoSeconds))
             hud.DrawCountdown(center, untilGo);

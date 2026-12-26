@@ -185,6 +185,17 @@ public sealed class BowlingHud : MonoBehaviour
         return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
     }
 
+    public void DrawRecords(Vector2 center, string records, string notice)
+    {
+        Rect rect = new(center.x - 127f, center.y + 94f, 254f, 84f);
+        Panel(rect);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 5f, rect.width - 16f, 40f), records, caption);
+        Color previous = GUI.color;
+        GUI.color = AccentColor;
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 47f, rect.width - 16f, 32f), notice ?? "PERSONAL BESTS", caption);
+        GUI.color = previous;
+    }
+
     public bool DrawDartsResult(Vector2 center, int points, float total, bool lastRound)
     {
         Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);

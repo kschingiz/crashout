@@ -214,6 +214,8 @@ public sealed class StuntMenu : MonoBehaviour
             int id = i;
             var card = Card(960, 540, width, height, stuntNames[i], "Event" + i,
                 (int)SelectedStunt == i, () => { SelectedStunt = (Stunt)id; Show(Page.Stunt); });
+            Plate("DarkTab", 960, 708, width - 26, 96, card);
+            Label(StuntRecords.Shared.Summary((Stunt)i), 960, 708, width - 52, 84, 28, card);
             card.SetParent(content, false);
             card.anchorMin = card.anchorMax = new Vector2(0f, .5f);
             card.anchoredPosition = new Vector2(width / 2 + i * (width + gap), 0f);
