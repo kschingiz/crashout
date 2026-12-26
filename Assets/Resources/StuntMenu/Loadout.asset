@@ -11,25 +11,25 @@ MonoBehaviour:
   driverModels:
   - {fileID: 3344797552917926168, guid: da1203547328fdb41974e0b5334e799a, type: 3}
   - {fileID: 6013024183208075520, guid: 93290e41b7691464eaed605a64eefd60, type: 3}
-  carModel: {fileID: 1248598967819147742, guid: c4cad50aa03bbca42938fe318344950b, type: 3}
-  finishes:
+  redPaint: {fileID: 2100000, guid: 8b40a700644f453f8b5d1eff9a5dcd2a, type: 2}
+  cars:
   - name: Red Racer
-    paint: {fileID: 2100000, guid: 8b40a700644f453f8b5d1eff9a5dcd2a, type: 2}
+    model: {fileID: 0}
     accelerationPercent: 100
-    topSpeedKmh: 180
+    topSpeedKmh: 200
     nitroBonusPercent: 25
-  - name: Blue Racer
-    paint: {fileID: 2100000, guid: c415c1d0cd04464381af044d1b695c2d, type: 2}
+  - name: Mobile 26
+    model: {fileID: 6362080415770842178, guid: 9490cd54b4cb522858283d3a3da35715, type: 3}
     accelerationPercent: 85
     topSpeedKmh: 195
     nitroBonusPercent: 12
-  - name: Gray Racer
-    paint: {fileID: 2100000, guid: 43004135c8df407e9d56cf9b6c19aa74, type: 2}
-    accelerationPercent: 125
-    topSpeedKmh: 160
-    nitroBonusPercent: 18
-  - name: Purple Racer
-    paint: {fileID: 2100000, guid: de729e5d2ee44a9c86744399c42c02dc, type: 2}
-    accelerationPercent: 92
-    topSpeedKmh: 170
-    nitroBonusPercent: 40
+  - name: Celestia
+    model: {fileID: 6305430869633201257, guid: 01037fcc173103069a41e5f02072114c, type: 3}
+    accelerationPercent: 100
+    topSpeedKmh: 220
+    nitroBonusPercent: 30
+  - name: Phoenix GT
+    model: {fileID: 2804671657645660750, guid: 3972dbe2f6530220da541b6158f4b758, type: 3}
+    accelerationPercent: 120
+    topSpeedKmh: 205
+    nitroBonusPercent: 35

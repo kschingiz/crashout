@@ -14,8 +14,20 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/HighJump.unity
     guid: fcce46c8398c4ee4b721312fc2578ca6
+  - enabled: 1
+    path: Assets/LongJump.unity
+    guid: 62d9cac9095c1eb8e9c59767ba4f4e1a
+  - enabled: 1
+    path: Assets/RingOfFire.unity
+    guid: d0a8ca2e5b7747ec09f31c1590ad7b4e
+  - enabled: 1
+    path: Assets/Darts.unity
+    guid: 1fbb4c7079851cf8a83b2d4a4607c1a9
   - enabled: 0
     path: Assets/CarController/Scene/GameScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Football.unity
+    guid: ba0ad4b56dc777d158dd980d3106f7a2
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

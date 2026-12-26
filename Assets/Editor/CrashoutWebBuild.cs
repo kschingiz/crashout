@@ -15,7 +15,7 @@ public static class CrashoutWebBuild
         string output = Path.GetFullPath("Builds/WebGL");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { "Assets/MainMenu.unity", "Assets/Bowling.unity", "Assets/HighJump.unity" },
+            scenes = new[] { "Assets/MainMenu.unity", "Assets/Bowling.unity", "Assets/HighJump.unity", "Assets/LongJump.unity", "Assets/RingOfFire.unity", "Assets/Darts.unity", "Assets/Football.unity" },
             locationPathName = output,
             target = BuildTarget.WebGL
         });

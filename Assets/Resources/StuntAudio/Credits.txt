@@ -1,0 +1,30 @@
+Crashout stunt sound sources — Creative Commons Zero (CC0)
+Sound effects were edited to mono and trimmed or level-matched for the game. Flight yells were shortened and softened.
+
+Engine idle and driving loops — AndrewAlexander
+https://freesound.org/s/369054/ and https://freesound.org/s/369045/
+Ejection — Metallic Whoosh by MissCellany, layered with synthesized air and impact
+https://freesound.org/s/240640/
+Ring clear — Fire Burst Flash by Za-Games
+https://freesound.org/s/539972/
+Pins — B_2 Bowling ball striking pins by Stuart Bowditch, published by Yarmonics
+https://freesound.org/s/441856/
+Ground impact — BODY FALL - V HVY - DIRT by leonelmail
+https://freesound.org/s/504626/
+Male flight and landing — JohnsonBrandEditing and MrFossy
+https://freesound.org/s/243377/ and https://freesound.org/s/547196/
+Female flight and landing — Yin_Yang_Jake007 and Keskaowl
+https://freesound.org/s/406088/ and https://freesound.org/s/507730/
+
+Ejection source recordings used in Metallic Whoosh — lmbubec and dave.des
+https://freesound.org/s/118792/ and https://freesound.org/s/127197/
+Net Impact and Steel Impact — generated for Crashout using synthesized instruments and effects, with no third-party samples.
+
+Music
+Gearhead by Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100221
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Edited for looping and level-matched for Crashout.
+
+BoneBreak1 and BoneBreak2 — original game sound effects generated with the Sound plugin for Crashout. Converted to mono 24 kHz with a short tail fade. Source WAVs and matching continuation files are preserved in output/audio/bone-breaks.

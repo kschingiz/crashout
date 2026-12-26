@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: d7110bcfea1a774478bb722a829a9f5d
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_TurnSignalLight_Right.mat
+  uploadId: 1058362

@@ -151,6 +151,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 100}
   m_Enabled: 1
   m_Script: {fileID: 11500000, guid: c16fff0f82884e94866290fdb0f79248, type: 3}
+  ringOfFirePreview: {fileID: 2800000, guid: 3a036f24d20643ac907de57fe064b18c, type: 3}
+  dartsPreview: {fileID: 2800000, guid: f9ecdc4ca84540b68c48e8cf56fdb602, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

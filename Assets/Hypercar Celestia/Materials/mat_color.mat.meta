@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: a15a78783ba0885439a12000e880343b
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_color.mat
+  uploadId: 1058362

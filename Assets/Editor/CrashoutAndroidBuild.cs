@@ -17,8 +17,9 @@ public static class CrashoutAndroidBuild
             EditorUserBuildSettings.buildAppBundle = false;
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/MainMenu.unity", "Assets/Bowling.unity", "Assets/HighJump.unity" },
+                scenes = new[] { "Assets/MainMenu.unity", "Assets/Bowling.unity", "Assets/HighJump.unity", "Assets/LongJump.unity", "Assets/RingOfFire.unity", "Assets/Darts.unity", "Assets/Football.unity" },
                 target = BuildTarget.Android,
+                options = BuildOptions.CleanBuildCache | BuildOptions.CompressWithLz4HC,
                 locationPathName = path
             });
             if (report.summary.result != BuildResult.Succeeded)

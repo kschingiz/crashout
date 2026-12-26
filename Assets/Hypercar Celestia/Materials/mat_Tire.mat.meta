@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 389b3894035048548a549751e1062b52
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_Tire.mat
+  uploadId: 1058362

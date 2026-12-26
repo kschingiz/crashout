@@ -14,12 +14,17 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _WearTex:
+        m_Texture: {fileID: 2800000, guid: 4dcebced43e84dba9e7a706e8183bc7c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 122c3468f3d74655be32c5f9e94bbba4, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Ramp: 1
     - _Tile: 3.8
     - _Metallic: 0.36
     m_Colors:

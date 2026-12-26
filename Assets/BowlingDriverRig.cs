@@ -9,6 +9,7 @@ internal sealed class BowlingDriverRig
     static readonly string[] Sides = { "l", "r" };
     readonly Transform model;
     readonly Transform seat;
+    readonly List<Renderer> seatedRenderers = new();
     readonly Dictionary<string, Transform> bones = new();
     readonly List<Rigidbody> bodies = new();
     readonly List<Collider> colliders = new();
@@ -16,7 +17,9 @@ internal sealed class BowlingDriverRig
     Transform physicsRoot;
 
     public Transform Chest => bones["spine_02"];
+    public Vector3 Front => model.forward;
     public Rigidbody ChestBody { get; private set; }
+    public float TotalMass { get; private set; }
     public Vector3 LaunchOrigin => Chest.position + Vector3.up * EjectionLift;
     public IReadOnlyList<Rigidbody> Bodies => bodies;
 
@@ -44,6 +47,12 @@ internal sealed class BowlingDriverRig
             AimBone("lowerarm_" + side, "hand_" + side, new Vector3(-outward * .12f, .04f, 1f));
         }
         model.position += seat.position - bones["pelvis"].position;
+        foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer.forceRenderingOff) continue;
+            seatedRenderers.Add(renderer);
+            renderer.forceRenderingOff = true;
+        }
     }
 
     void AimBone(string name, string tipName, Vector3 localDirection)
@@ -60,6 +69,7 @@ internal sealed class BowlingDriverRig
         LaunchPose pose = ChoosePose();
         PoseForLaunch(pose, velocity.normalized);
         model.position += origin - Chest.position;
+        foreach (var renderer in seatedRenderers) renderer.forceRenderingOff = false;
         physicsRoot = new GameObject($"{model.name} Ragdoll").transform;
         foreach (SkinnedMeshRenderer mesh in model.GetComponentsInChildren<SkinnedMeshRenderer>())
             mesh.updateWhenOffscreen = true;
@@ -96,6 +106,12 @@ internal sealed class BowlingDriverRig
         StartTumble(velocity, pelvis, chest, pose);
     }
 
+    public void IgnoreCollisionWith(Collider other)
+    {
+        foreach (Collider collider in colliders)
+            Physics.IgnoreCollision(collider, other);
+    }
+
     static LaunchPose ChoosePose()
     {
         int choice = previousPose < 0 ? Random.Range(0, 4) : (previousPose + Random.Range(1, 4)) % 4;
@@ -126,13 +142,7 @@ internal sealed class BowlingDriverRig
             * Quaternion.FromToRotation(spine, target) * model.rotation;
     }
 
-    public void ApplySideHit(Vector3 direction)
-    {
-        const float impulse = 90f;
-        // Strike above the chest center so the torso rolls and the limbs trail through the joints.
-        Vector3 contact = ChestBody.worldCenterOfMass + Vector3.up * .12f;
-        ChestBody.AddForceAtPosition(direction * impulse, contact, ForceMode.Impulse);
-    }
+
 
     public void ApplyPhysicsPose()
     {
@@ -189,6 +199,7 @@ internal sealed class BowlingDriverRig
         body.isKinematic = true;
         body.useGravity = false;
         body.mass = mass;
+        TotalMass += mass;
         body.solverIterations = 20;
         body.solverVelocityIterations = 8;
         bodies.Add(body);

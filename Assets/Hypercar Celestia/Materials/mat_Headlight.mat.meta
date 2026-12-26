@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 638f19ba60912f54391ac3227261658a
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_Headlight.mat
+  uploadId: 1058362

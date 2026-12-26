@@ -1,0 +1,9 @@
+newmtl Ivory
+Kd 0.91 0.87 0.76
+Ks 0 0 0
+newmtl Stripe
+Kd 0.62 0.11 0.06
+Ks 0 0 0
+newmtl Steel
+Kd 0.22 0.21 0.19
+Ks 0 0 0

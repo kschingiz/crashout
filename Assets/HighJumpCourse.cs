@@ -11,9 +11,16 @@ public sealed class HighJumpCourse : MonoBehaviour
     TextMeshPro heightReading;
     int displayedMetres = -1;
     [SerializeField] Renderer[] heightBars;
-    [SerializeField] GameObject[] heightOnlyScenery;
-    [SerializeField] Transform[] runwaySides;
-    [SerializeField] Transform endBarrier, paintedStripe, dockyardScenery;
+    [SerializeField] Transform[] metalStructures;
+    public Collider CatchCollider { get; private set; }
+
+    public bool IsMetal(Collider surface)
+    {
+        foreach (var structure in metalStructures)
+            if (surface.transform.IsChildOf(structure)) return true;
+        return false;
+    }
+
     const float HalfWidth = 18f, Top = 136f;
     Mesh weave, catchSurface;
     Vector3[] restVertices, bentVertices;
@@ -23,50 +30,6 @@ public sealed class HighJumpCourse : MonoBehaviour
     MaterialPropertyBlock highlight;
 
     public float LipZ => rampLip.position.z;
-
-    public void SetDistanceMode(BoxCollider floor)
-    {
-        GetComponent<MeshRenderer>().enabled = false;
-        foreach (var prop in heightOnlyScenery) prop.SetActive(false);
-
-        Bounds original = floor.bounds;
-        float landingLength = original.max.z - LipZ;
-        float extension = 3f * landingLength;
-        ExtendForward(floor.transform, extension);
-        foreach (var side in runwaySides) ExtendForward(side, extension);
-        endBarrier.position += Vector3.forward * extension;
-        // The warehouses and stacked cargo beyond the old backstop include colliders.
-        foreach (Transform prop in dockyardScenery)
-            if (prop.position.z >= original.max.z)
-                prop.position += Vector3.forward * extension;
-        Physics.SyncTransforms();
-
-        for (int metres = 25; metres <= 4f * landingLength; metres += 25)
-        {
-            var stripe = Instantiate(paintedStripe, floor.transform.parent);
-            stripe.name = $"{metres} m line";
-            stripe.position = new Vector3(original.center.x, original.max.y + .025f, LipZ + metres);
-            stripe.rotation = Quaternion.identity;
-            stripe.localScale = new Vector3(original.size.x - 2.4f, .025f, .22f);
-
-            var label = new GameObject($"{metres} m", typeof(TextMeshPro)).GetComponent<TextMeshPro>();
-            label.transform.SetParent(stripe.parent, false);
-            label.transform.SetPositionAndRotation(stripe.position + new Vector3(-7f, .04f, -2f),
-                Quaternion.Euler(90f, -55f, 0f));
-            label.rectTransform.sizeDelta = new Vector2(7f, 3f);
-            label.text = $"{metres} m";
-            label.fontSize = 15;
-            label.fontStyle = FontStyles.Bold;
-            label.alignment = TextAlignmentOptions.Center;
-        }
-    }
-
-    // The runway and its sides are unit cubes aligned with the world Z axis.
-    static void ExtendForward(Transform slab, float metres)
-    {
-        slab.localScale += Vector3.forward * metres;
-        slab.position += Vector3.forward * (.5f * metres);
-    }
 
     public bool PastLip(Vector3 position) => position.z >= rampLip.position.z;
     static float Depth(float x, float y) =>
@@ -108,7 +71,9 @@ public sealed class HighJumpCourse : MonoBehaviour
         catchSurface = new Mesh { name = "Catch net collision surface" };
         catchSurface.SetVertices(vertices);
         catchSurface.SetTriangles(triangles, 0);
-        gameObject.AddComponent<MeshCollider>().sharedMesh = catchSurface;
+        var meshCollider = gameObject.AddComponent<MeshCollider>();
+        meshCollider.sharedMesh = catchSurface;
+        CatchCollider = meshCollider;
         restVertices = weave.vertices;
         bentVertices = new Vector3[restVertices.Length];
     }

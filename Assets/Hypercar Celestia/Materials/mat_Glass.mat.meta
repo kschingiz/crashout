@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: c916b4e212c73c04bb55f02ce8f68aba
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_Glass.mat
+  uploadId: 1058362

@@ -8,11 +8,32 @@ public sealed class StuntBowling : MonoBehaviour
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
     [SerializeField] HighJumpCourse jumpCourse;
+    [SerializeField] Transform distanceOrigin;
+    [SerializeField] LineRenderer[] ringRims;
+    [SerializeField] Transform landingTarget;
+    [SerializeField] Transform dartboard;
+    [SerializeField] FootballCourse football;
+    bool Football => football != null;
+    int dartPoints, dartTilesHit;
+    bool menuOpen;
+    float menuOpenedAt;
     bool tookOff, ejected;
+    Renderer harborWater;
+    float WaterLevel => harborWater.transform.TransformPoint(Vector3.up * .5f).y;
+    StuntWaterSplash waterSplash;
     float jumpMetres, bestJump, showResultAt;
-    bool LongJump => HighJump && StuntMenu.SelectedStunt == StuntMenu.Stunt.LongJump;
-    bool HighJump => jumpCourse != null;
-    [SerializeField] Transform car, seat, glass, fence, rack, backLimit, launchZone;
+    bool Darts => dartboard != null;
+    bool LongJump => distanceOrigin != null;
+    bool RingOfFire => ringRims != null && ringRims.Length > 0;
+    FireRingCourse fireRings;
+    Vector3 previousChest;
+    float launchDistanceOrigin;
+    float bonusUntil;
+    int targetBonus;
+    bool landingJudged;
+    int RingBonus => (fireRings?.Hits ?? 0) * FireRingCourse.BonusPerRing;
+    bool JumpEvent => jumpCourse != null || LongJump;
+    [SerializeField] Transform car, seat, glass, fence, rack, backLimit;
     [SerializeField] Transform[] driverModels;
     [SerializeField] Rigidbody carBody;
     [SerializeField] BoxCollider carCollider;
@@ -22,7 +43,7 @@ public sealed class StuntBowling : MonoBehaviour
     [SerializeField] Transform[] crateSkins;
     [SerializeField] ParticleSystem wheelDustPrefab;
     [SerializeField] Material smokeMaterial, flameMaterial;
-    readonly ParticleSystem[] exhaustSmoke = new ParticleSystem[2], exhaustFlame = new ParticleSystem[2];
+    ParticleSystem[] exhaustSmoke, exhaustFlame;
     float nextBackfire, nextDirtSpray;
     ParticleSystem looseGrit;
     readonly List<(WheelCollider wheel, ParticleSystem dust)> dustEmitters = new();
@@ -37,7 +58,7 @@ public sealed class StuntBowling : MonoBehaviour
     float carSpeed, aimStartedAt, flightTime, fixedStep;
     static (int scene, int round, float total, float bestJump, Pose?[] rack)? nextRound;
     Pose?[] remainingRack;
-    bool[] knockedDown;
+    bool[] knockedDown, pinsInRound;
     RigidbodyConstraints drivingConstraints;
     int pinsAtRoundStart;
     bool MatchFinished => round >= RoundsPerMatch;
@@ -48,40 +69,56 @@ public sealed class StuntBowling : MonoBehaviour
     BowlingDriverRig driver;
     float throttle, steering;
     int aimFinger = -1;
-    int driveFinger = -1, nitroFinger = -1;
-    bool desktopNitroHeld, mouseCharging;
-    const float NitroAfterRelease = 3f;
-    float nitroUntil;
-    bool NitroActive => desktopNitroHeld || nitroFinger >= 0 || Time.unscaledTime < nitroUntil;
+    int driveFinger = -1;
+    bool mouseCharging;
+    bool NitroActive => (phase is Phase.Driving or Phase.Aiming) && throttle > 0f && stick.y >= 0f;
     Vector2 stickOrigin, stick;
     const float StickTravel = 42f;
     int round = 1, pinsDown;
     float totalScore;
     float goAt, launchForce, settledTime;
     BowlingLandingDetector landingDetector;
+    StuntSound stuntSound;
+    readonly StuntBoneDamage boneDamage = new();
     Bounds runwayBounds;
-    const int RoundsPerMatch = 5;
+    public const int RoundsPerMatch = 3;
     const float CountdownSeconds = 3f, ShowGoSeconds = .7f;
-    const float MaxCarSpeed = 50f, MinAimSpeed = 3f, RoadHalfWidth = 8f;
+    const float MaxCarSpeed = 50f, RoadHalfWidth = 8f;
     const float AimTimeScale = .35f, FullHoldSeconds = 1f;
     const float RagdollGravityScale = .38f;
     const float SettleSeconds = .7f, MaxLandingWait = 5f, ShotTimeoutSeconds = 15f;
-    const float FullAimYaw = 8f, RackAimHalfWidth = 4.35f;
-    bool FacingRack => car.forward.z >= .5f;
-    bool CanAim => phase == Phase.Driving && (HighJump ? (tookOff || carSpeed >= MinAimSpeed) :
-        FacingRack && carSpeed >= MinAimSpeed && car.position.z >= launchZone.position.z);
+    const float FullAimYaw = 8f;
+    bool CanAim => phase is Phase.Ready or Phase.Driving;
     float AimCharge => Mathf.Clamp01((Time.unscaledTime - aimStartedAt) / FullHoldSeconds);
     Vector3 LaunchOrigin => driver.LaunchOrigin;
-    Vector3 FlightGravity => Physics.gravity * (HighJump ? 1f : RagdollGravityScale);
+    Vector3 FlightGravity => Physics.gravity * (JumpEvent ? 1f : RagdollGravityScale);
 
     void Start()
     {
         selectedDriver = PlayerPrefs.GetInt(StuntLoadout.DriverKey, 0);
-        StuntLoadout.Load().Apply(car.gameObject, carController, PlayerPrefs.GetInt(StuntLoadout.CarKey, 0));
-        if (LongJump) jumpCourse.SetDistanceMode(runwayFloor);
-        else if (HighJump) jumpCourse.EnableCatchSurface();
+        var model = StuntLoadout.Load().Apply(carController, carCollider, PlayerPrefs.GetInt(StuntLoadout.CarKey, 0));
+        if (model)
+        {
+            glass.GetComponent<Renderer>().enabled = false;
+            glass = model.Find("Windshield");
+            seat.localPosition = glass.localPosition + model.localPosition + new Vector3(0, -.58f, -.48f);
+        }
+        arc.enabled = false;
+        harborWater = GameObject.Find("Harbor basin").GetComponent<Renderer>();
+        Vector3 waterScale = harborWater.transform.localScale;
+        harborWater.transform.localScale = new Vector3(waterScale.x * 4000f / harborWater.bounds.size.x,
+            waterScale.y, waterScale.z * 4000f / harborWater.bounds.size.z);
+        if (RingOfFire)
+        {
+            fireRings = new FireRingCourse(ringRims);
+            carController.maxAcceleration *= 1.35f;
+        }
+        if (jumpCourse) jumpCourse.EnableCatchSurface();
+        if (Darts)
+            foreach (var tile in dartboard.GetComponentsInChildren<DartTile>()) tile.Bind(this);
         rigs = new BowlingDriverRig[driverModels.Length];
         SelectDriver();
+        stuntSound = new StuntSound(gameObject, selectedDriver == 1);
 
         knockedDown = new bool[pins.Length];
         drivingConstraints = carBody.constraints;
@@ -108,11 +145,13 @@ public sealed class StuntBowling : MonoBehaviour
             nextRound = null;
         }
         runwayBounds = runwayFloor.bounds;
+        pinsInRound = new bool[pins.Length];
+        for (int i = 0; i < pins.Length; i++) pinsInRound[i] = pins[i].gameObject.activeInHierarchy;
         goAt = Time.unscaledTime + CountdownSeconds;
         fixedStep = Time.fixedDeltaTime;
         baseFieldOfView = cam.fieldOfView;
         SetUpWheelDust();
-        SetUpExhaust();
+        SetUpExhaust(model);
         Follow(true);
     }
 
@@ -183,14 +222,17 @@ public sealed class StuntBowling : MonoBehaviour
         }
     }
 
-    void SetUpExhaust()
+    void SetUpExhaust(Transform model)
     {
-        // Outlet centres on the racing coupe's rear bumper, in model metres.
-        for (int i = 0; i < exhaustSmoke.Length; i++)
+        Vector3[] outlets = model
+            ? new[] { car.InverseTransformPoint(model.Find("Exhaust").position) }
+            : new Vector3[] { new(-.61f, .39f, -2.29f), new(.61f, .39f, -2.29f) };
+        exhaustSmoke = new ParticleSystem[outlets.Length];
+        exhaustFlame = new ParticleSystem[outlets.Length];
+        for (int i = 0; i < outlets.Length; i++)
         {
-            Vector3 outlet = new(i == 0 ? -.61f : .61f, .39f, -2.29f);
-            exhaustSmoke[i] = TailpipeEmitter(outlet, false);
-            exhaustFlame[i] = TailpipeEmitter(outlet, true);
+            exhaustSmoke[i] = TailpipeEmitter(outlets[i], false);
+            exhaustFlame[i] = TailpipeEmitter(outlets[i], true);
         }
     }
 
@@ -206,9 +248,9 @@ public sealed class StuntBowling : MonoBehaviour
         main.startLifetime = flame ? .16f : .62f;
         main.startSpeed = flame ? 5.2f : 1.1f;
         main.startSize = flame ? .24f : .22f;
-        main.startColor = flame ? new Color(.15f, .56f, 1f, .98f) : new Color(.35f, .33f, .31f, .58f);
+        main.startColor = flame ? new Color(.24f, .66f, 1f, .98f) : new Color(.35f, .33f, .31f, .58f);
         main.gravityModifier = flame ? 0f : -.22f;
-        main.maxParticles = flame ? 20 : 24;
+        main.maxParticles = flame ? 36 : 24;
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Cone;
         shape.radius = .038f;
@@ -236,6 +278,8 @@ public sealed class StuntBowling : MonoBehaviour
     {
         bool driving = phase is Phase.Driving or Phase.Aiming;
         bool running = driving || phase == Phase.Ready || phase == Phase.Countdown;
+        float accelerationFlame = driving ? Mathf.InverseLerp(.15f, 1f, throttle) : 0f;
+        bool nitroFlame = driving && boosting;
         bool pop = driving && !boosting && throttle > .8f && carSpeed > 9f && Time.time >= nextBackfire;
         if (pop) nextBackfire = Time.time + Random.Range(.85f, 1.7f);
         for (int i = 0; i < exhaustSmoke.Length; i++)
@@ -244,7 +288,11 @@ public sealed class StuntBowling : MonoBehaviour
             smoke.rateOverTime = running && !boosting ? Mathf.Lerp(5f, 16f, throttle) : 0f;
             var jet = exhaustFlame[i];
             var fire = jet.emission;
-            fire.rateOverTime = boosting ? 95f : 0f;
+            fire.rateOverTime = nitroFlame ? 110f : 56f * accelerationFlame;
+            var flame = jet.main;
+            flame.startSize = nitroFlame ? .57f : Mathf.Lerp(.23f, .43f, accelerationFlame);
+            flame.startLifetime = nitroFlame ? .27f : .20f;
+            flame.startSpeed = nitroFlame ? 7.4f : 4.8f;
             if (pop)
             {
                 var ember = new ParticleSystem.EmitParams {
@@ -292,6 +340,7 @@ public sealed class StuntBowling : MonoBehaviour
     void OnDisable()
     {
         ResetControls();
+        stuntSound?.Pause(true);
         Time.timeScale = 1;
         if (fixedStep > 0) Time.fixedDeltaTime = fixedStep;
     }
@@ -309,9 +358,7 @@ public sealed class StuntBowling : MonoBehaviour
     void ResetControls()
     {
         CancelAim();
-        nitroFinger = -1;
-        nitroUntil = 0f;
-        desktopNitroHeld = mouseCharging = false;
+        mouseCharging = false;
         driveFinger = -1;
         stick = Vector2.zero;
         throttle = steering = 0f;
@@ -331,15 +378,47 @@ public sealed class StuntBowling : MonoBehaviour
         aimStartedAt = Time.unscaledTime;
         aimFinger = finger;
         phase = Phase.Aiming;
-        if (!HighJump || tookOff) Clock(AimTimeScale);
-        arc.enabled = !HighJump;
+        if (Football || !JumpEvent || tookOff || RingOfFire || Darts) Clock(AimTimeScale);
     }
 
     Vector3 LaunchVelocity(Vector3 origin, float force)
     {
-        if (HighJump)
+        if (Football)
+        {
+            float charge = Mathf.Clamp01(force);
+            Vector3 footballHeading = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+            float speed = Mathf.Max(0, Vector3.Dot(carBody.linearVelocity, footballHeading));
+            // Carry approach speed into a physical arc instead of solving a guaranteed goal hit.
+            return footballHeading * (speed + Mathf.Lerp(4f, 12f, charge)) + Vector3.up * Mathf.Lerp(4f, 19f, charge);
+        }
+        if (JumpEvent)
         {
             Vector3 v = carBody.linearVelocity;
+            if (Darts)
+            {
+                float forward = Mathf.Clamp(v.z * .55f + 15f + force * 6f, 19f, 38f);
+                float time = Mathf.Max((dartboard.position.z - origin.z) / forward, .25f);
+                float dartYaw = Mathf.Atan2(car.forward.x, car.forward.z) * Mathf.Rad2Deg;
+                Vector3 targetPoint = dartboard.position + new Vector3(Mathf.Clamp(dartYaw / FullAimYaw, -1f, 1f) * 10f,
+                    (force - .55f) * 18f, 0f);
+                Vector3 velocity = (targetPoint - origin) / time - .5f * FlightGravity * time;
+                float lift = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.15f, .6f, force));
+                return new Vector3(velocity.x * lift, Mathf.Lerp(4.5f, Mathf.Min(velocity.y, 34f), lift), forward);
+            }
+            if (RingOfFire)
+            {
+                float forward = Mathf.Lerp(40f, 56f, force);
+                foreach (var rim in ringRims)
+                {
+                    Vector3 centre = rim.transform.position;
+                    if (centre.z <= origin.z) continue;
+                    float time = Mathf.Max((centre.z - origin.z) / forward, .2f);
+                    float up = (centre.y - origin.y) / time - .5f * FlightGravity.y * time;
+                    float side = (centre.x - origin.x) / time + car.forward.x * 3f;
+                    return new Vector3(Mathf.Clamp(side, -7f, 7f), Mathf.Clamp(up, 8f, 32f), forward);
+                }
+                return new Vector3(car.forward.x * 3f, 10f, forward);
+            }
             if (LongJump)
                 return new Vector3(Mathf.Clamp(v.x, -2f, 2f), Mathf.Clamp(v.y, 0f, 16f) + 6f,
                     Mathf.Max(12f, v.z) + Mathf.Lerp(3f, 19f, force));
@@ -347,34 +426,19 @@ public sealed class StuntBowling : MonoBehaviour
                 Mathf.Clamp(v.y, -8f, 24f) + Mathf.Lerp(8f, 21f, force),
                 Mathf.Clamp(v.z * .68f, 9f, 23f));
         }
-        // Map steering across the front of the rack, even when the car is off-center.
-        Vector3 heading = car.forward;
-        float yaw = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg;
-        float aim = Mathf.Clamp(yaw / FullAimYaw, -1f, 1f);
-        Vector3 target = rack.position + new Vector3(aim * RackAimHalfWidth, 1.35f, 1.3f);
-        float speedFraction = Mathf.InverseLerp(MinAimSpeed, MaxCarSpeed, carSpeed);
-        // Above half charge, shorten the flight to hit the rack harder on a flatter arc.
-        float referenceTime = Mathf.Lerp(4.15f, 3.85f, speedFraction);
-        float speedScale = Mathf.Lerp(.78f, 1.22f, force);
-        float timeToRack = referenceTime / Mathf.Max(1f, speedScale);
-        Vector3 velocityToRack = (target - origin) / timeToRack - .5f * FlightGravity * timeToRack;
-        return velocityToRack * Mathf.Min(1f, speedScale);
+        Vector3 heading = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+        // Ejection adds a small impulse to the actual car momentum; it never aims at the rack.
+        return carBody.linearVelocity + heading * Mathf.Lerp(2f, 6f, force)
+            + Vector3.up * Mathf.Lerp(1.5f, 4.25f, force);
     }
-    void ReleaseAim()
-    {
-        if (!HighJump && !FacingRack)
-        {
-            CancelAim();
-            return;
-        }
-
-        Launch(AimCharge);
-    }
+    void ReleaseAim() => Launch(AimCharge);
 
     void Launch(float force)
     {
         launchForce = force;
-        Vector3 velocity = LaunchVelocity(LaunchOrigin, launchForce);
+        Vector3 origin = LaunchOrigin;
+        if (RingOfFire) launchDistanceOrigin = origin.z;
+        Vector3 velocity = LaunchVelocity(origin, launchForce);
         flightHeading = Vector3.ProjectOnPlane(velocity, Vector3.up).normalized;
         phase = Phase.Flying;
         Clock(1);
@@ -383,38 +447,104 @@ public sealed class StuntBowling : MonoBehaviour
         ResetControls();
         ejected = true;
         driver.Launch(velocity, carBody);
+        if (RingOfFire && origin.z >= fence.position.z - 4f)
+        {
+            // A tumbling pose can start with its legs inside the fence at impact.
+            var rails = fence.GetComponentsInChildren<Collider>();
+            foreach (var part in driver.Bodies)
+                foreach (var shape in part.GetComponentsInChildren<Collider>())
+                    foreach (var rail in rails) Physics.IgnoreCollision(shape, rail);
+        }
+        foreach (var body in driver.Bodies)
+        {
+            var contact = body.gameObject.AddComponent<StuntBoneContact>();
+            contact.Hit = BoneHit;
+            if (body == driver.ChestBody)
+                contact.TorsoFront = body.transform.InverseTransformDirection(driver.Front);
+        }
+        previousChest = driver.ChestBody.position;
         landingDetector = runwayFloor.gameObject.AddComponent<BowlingLandingDetector>();
         landingDetector.Bodies = driver.Bodies;
+        landingDetector.OnImpact = stuntSound.Land;
+        if (!JumpEvent)
+        {
+            foreach (var pin in pins)
+            {
+                if (!pin.gameObject.activeInHierarchy) continue;
+                var contact = pin.gameObject.AddComponent<BowlingLandingDetector>();
+                contact.Bodies = driver.Bodies;
+                contact.OnImpact = stuntSound.PinHit;
+            }
+        }
+        if (jumpCourse)
+        {
+            foreach (var body in driver.Bodies)
+                body.gameObject.AddComponent<HighJumpImpactAudio>().Contact = HighJumpContact;
+        }
+        stuntSound.Launch();
         BreakGlass();
     }
 
-    // One sideways hit per launch, available on the approach to the rack.
-    int queuedNudge;
-    bool nudgeUsed;
-    bool CanNudge => !HighJump && phase == Phase.Flying && !nudgeUsed && flightTime < 3f &&
-        driver.ChestBody.position.z < rack.position.z && driver.ChestBody.position.y > runwayBounds.max.y + .6f;
+    void BoneHit(string bone, float speed, float impulse, Vector3 point)
+    {
+        if (phase == Phase.Flying && !waterSplash)
+            boneDamage.Record(bone, speed, impulse, point);
+    }
+
+    void HighJumpContact(Collision collision)
+    {
+        if (phase != Phase.Flying || collision.collider == runwayFloor) return;
+        var surface = collision.collider;
+        float speed = collision.relativeVelocity.magnitude;
+        if (surface == jumpCourse.CatchCollider)
+            stuntSound.NetImpact(speed);
+        else
+            stuntSound.StructureImpact(speed, jumpCourse.IsMetal(surface));
+    }
+
+    internal bool ScoreDartTile(DartTile tile, Rigidbody hitter, int points, float speed)
+    {
+        if (!Darts || phase != Phase.Flying || !hitter || speed < 1f) return false;
+        foreach (var body in driver.Bodies)
+        {
+            if (hitter != body) continue;
+            // A broken panel must not trap another limb or kick the ragdoll back into the board.
+            foreach (Collider collider in tile.GetComponentsInChildren<Collider>())
+                driver.IgnoreCollisionWith(collider);
+            dartPoints += points;
+            dartTilesHit++;
+            bonusUntil = Time.time + 1f;
+            stuntSound.StructureImpact(speed, false);
+            return true;
+        }
+        return false;
+    }
+
+    int airSteer;
+    bool CanNudge => !waterSplash && phase == Phase.Flying &&
+        float.IsPositiveInfinity(landingDetector.LandedAt) && (!Football || !football.Judged);
 
     void ReadNudge()
     {
-        if (!CanNudge || queuedNudge != 0) return;
-        if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) queuedNudge = -1;
-        else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) queuedNudge = 1;
-        if (!Application.isMobilePlatform) return;
+        airSteer = 0;
+        if (!CanNudge) return;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) airSteer--;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) airSteer++;
         TouchControlRects(out Rect left, out Rect right, out _);
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch touch = Input.GetTouch(i);
-            if (touch.phase != TouchPhase.Began) continue;
+            if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled) continue;
             Vector2 point = new Vector2(touch.position.x, Screen.height - touch.position.y) / GuiScale;
-            if (left.Contains(point)) queuedNudge = -1;
-            else if (right.Contains(point)) queuedNudge = 1;
-            if (queuedNudge != 0) break;
+            if (left.Contains(point)) airSteer--;
+            if (right.Contains(point)) airSteer++;
         }
+        airSteer = Mathf.Clamp(airSteer, -1, 1);
     }
 
     void FixedUpdate()
     {
-        bool boost = NitroActive && (phase is Phase.Driving or Phase.Aiming) && throttle >= 0f && stick.y >= 0f;
+        bool boost = NitroActive;
         carController.DriveBowling(boost ? 1f : throttle, steering, Mathf.Max(0f, -stick.y), boost);
         ApplyRoadMotion();
         KeepCarOnRunway();
@@ -422,15 +552,16 @@ public sealed class StuntBowling : MonoBehaviour
         UpdateWheelDust();
         UpdateExhaust(boost);
 
-        if (!HighJump && (phase is Phase.Flying or Phase.Result)) UpdateFallenPins();
+        if (!JumpEvent && phase == Phase.Flying) UpdateFallenPins();
         if (phase != Phase.Flying) return;
-        if (queuedNudge != 0 && CanNudge)
+        if (waterSplash) { UpdateShot(); return; }
+        if (CanNudge && airSteer != 0)
         {
-            Vector3 side = Vector3.Cross(Vector3.up, flightHeading) * queuedNudge;
-            driver.ApplySideHit(side);
-            nudgeUsed = true;
+            Vector3 side = Vector3.Cross(Vector3.up, flightHeading);
+            float steerAcceleration = RingOfFire ? 9f : 4.5f;
+            // Pull the torso; the joints carry the limbs instead of moving every part together.
+            driver.ChestBody.AddForce(side * (airSteer * steerAcceleration * driver.TotalMass), ForceMode.Force);
         }
-        queuedNudge = 0;
         foreach (Rigidbody body in driver.Bodies)
         {
             if (!body.IsSleeping()) body.AddForce(FlightGravity, ForceMode.Acceleration);
@@ -443,10 +574,10 @@ public sealed class StuntBowling : MonoBehaviour
         for (int i = 0; i < pins.Length; i++)
         {
             Rigidbody pin = pins[i];
-            if (!pin.gameObject.activeSelf) continue;
+            if (!pinsInRound[i]) continue;
+            if (PinIsDown(pin)) knockedDown[i] = true;
             Vector3 up = pin.rotation * Vector3.up;
-            if (phase == Phase.Flying && up.y < .65f) knockedDown[i] = true;
-            if (!knockedDown[i] || up.y <= .10f) continue;
+            if (!pin.gameObject.activeInHierarchy || pin.isKinematic || !knockedDown[i] || up.y <= .10f) continue;
 
             // Let a fallen pin slide and spin, but prevent its rounded belly from rocking it upright.
             Vector3 tipAxis = Vector3.Cross(Vector3.up, up).normalized;
@@ -456,15 +587,62 @@ public sealed class StuntBowling : MonoBehaviour
         }
     }
 
+    bool PinIsDown(Rigidbody pin) => (pin.rotation * Vector3.up).y < .65f || PinOutOfPlay(pin);
+
+    bool PinOutOfPlay(Rigidbody pin)
+    {
+        Vector3 position = pin.position;
+        return !pin.gameObject.activeInHierarchy ||
+            position.y < runwayBounds.max.y - .4f ||
+            position.x < runwayBounds.min.x - .6f || position.x > runwayBounds.max.x + .6f ||
+            position.z < runwayBounds.min.z - .6f || position.z > runwayBounds.max.z + .6f;
+    }
+
     void UpdateShot()
     {
         flightTime += Time.fixedDeltaTime;
-        if (HighJump)
+        if (waterSplash)
+        {
+            if (waterSplash.Finished) FinishShot();
+            return;
+        }
+        if (Football)
         {
             Vector3 chest = driver.ChestBody.position;
+            if (football.CheckPassage(previousChest, chest))
+            {
+                bonusUntil = Time.time + 2f;
+                stuntSound.RingPassed();
+            }
+            previousChest = chest;
+        }
+        if (JumpEvent && !Darts && !Football)
+        {
+            Vector3 chest = driver.ChestBody.position;
+            if (fireRings != null && float.IsPositiveInfinity(landingDetector.LandedAt))
+            {
+                int before = fireRings.Hits;
+                fireRings.CheckPassage(previousChest, chest);
+                if (fireRings.Hits > before)
+                {
+                    bonusUntil = Time.time + .85f;
+                    stuntSound.RingPassed();
+                }
+            }
+            if (RingOfFire && landingTarget && !landingJudged &&
+                !float.IsPositiveInfinity(landingDetector.LandedAt))
+            {
+                landingJudged = true;
+                Vector3 offset = landingDetector.LandingPoint - landingTarget.position;
+                float distance = new Vector2(offset.x, offset.z).magnitude;
+                targetBonus = distance <= 3f ? 350 : distance <= 6f ? 200 : distance <= 10f ? 100 : 0;
+                if (targetBonus > 0) bonusUntil = Time.time + 1.5f;
+            }
+            previousChest = chest;
             if (LongJump)
             {
-                jumpMetres = Mathf.Clamp(chest.z, jumpCourse.LipZ, runwayBounds.max.z) - jumpCourse.LipZ;
+                float start = RingOfFire ? launchDistanceOrigin : distanceOrigin.position.z;
+                jumpMetres = Mathf.Max(0f, Mathf.Min(chest.z, runwayBounds.max.z) - start);
             }
             else
             {
@@ -475,31 +653,13 @@ public sealed class StuntBowling : MonoBehaviour
         foreach (Rigidbody body in driver.Bodies)
         {
             Vector3 position = body.position;
-            // Long Jump can arc beyond a side wall. Recover only after falling below the course.
-            bool outsideLane =
-                position.x < runwayBounds.min.x || position.x > runwayBounds.max.x ||
-                position.z < runwayBounds.min.z || position.z > runwayBounds.max.z;
-            if (position.y < runwayBounds.min.y - 1f || (!LongJump && outsideLane))
+            Bounds water = harborWater.bounds;
+            if (position.y <= WaterLevel && position.x >= water.min.x && position.x <= water.max.x &&
+                position.z >= water.min.z && position.z <= water.max.z)
             {
-                Vector3 chest = driver.ChestBody.position;
-                Vector3 landing = new(
-                    Mathf.Clamp(chest.x, runwayBounds.min.x + 3f, runwayBounds.max.x - 3f),
-                    runwayBounds.max.y + 1f,
-                    Mathf.Clamp(chest.z, runwayBounds.min.z + 3f, runwayBounds.max.z - 3f));
-                if (LongJump)
-                {
-                    // Recover inside the lane, then let the driver land and settle normally.
-                    Vector3 offset = landing - chest;
-                    foreach (var part in driver.Bodies)
-                    {
-                        part.position += offset;
-                        part.linearVelocity = Vector3.zero;
-                        part.angularVelocity = Vector3.zero;
-                    }
-                    settledTime = 0f;
-                    return;
-                }
-                FinishShot(landing - chest);
+                waterSplash = StuntWaterSplash.Create(driver.Bodies, position, WaterLevel, smokeMaterial);
+                landingJudged = true;
+                stuntSound.Splash();
                 return;
             }
         }
@@ -507,47 +667,74 @@ public sealed class StuntBowling : MonoBehaviour
         if (LongJump)
         {
             settledTime = BodiesSettled(driver.Bodies) ? settledTime + Time.fixedDeltaTime : 0f;
-            if (settledTime >= SettleSeconds) FinishShot(Vector3.zero);
+            if (settledTime >= SettleSeconds || ((Football || RingOfFire || Darts) && flightTime >= ShotTimeoutSeconds))
+                FinishShot();
             return;
         }
 
-        settledTime = BodiesSettled(driver.Bodies) && BodiesSettled(pins) ? settledTime + Time.fixedDeltaTime : 0f;
-        if (settledTime >= SettleSeconds || Time.fixedTime >= landingDetector.LandedAt + MaxLandingWait ||
+        bool pinsSettled = BodiesSettled(pins, !JumpEvent);
+        settledTime = BodiesSettled(driver.Bodies) && pinsSettled ? settledTime + Time.fixedDeltaTime : 0f;
+        if (settledTime >= SettleSeconds || (pinsSettled && Time.fixedTime >= landingDetector.LandedAt + MaxLandingWait) ||
             flightTime >= ShotTimeoutSeconds)
-            FinishShot(Vector3.zero);
+            FinishShot();
     }
 
-    void FinishShot(Vector3 recoveryOffset)
+    void FinishShot()
     {
-        if (ejected) StopDriver(recoveryOffset);
-        if (HighJump)
+        if (phase == Phase.Result || boneDamage.HasPresentation) return;
+        boneDamage.EndPresentation();
+        Clock(1f);
+        if (ejected) StopDriver();
+        if (Football)
         {
-            jumpMetres = Mathf.Round(jumpMetres * 10f) / 10f;
-            bestJump = Mathf.Max(bestJump, jumpMetres);
-            totalScore = Mathf.Round((totalScore + jumpMetres) * 10f) / 10f;
+            totalScore += football.Points;
             showResultAt = Time.time + .9f;
             phase = Phase.Result;
             return;
         }
+        if (Darts)
+        {
+            totalScore += dartPoints;
+            showResultAt = Time.time + .9f;
+            phase = Phase.Result;
+            return;
+        }
+        if (JumpEvent)
+        {
+            jumpMetres = Mathf.Round(jumpMetres * 10f) / 10f;
+            bestJump = Mathf.Max(bestJump, jumpMetres);
+            totalScore = Mathf.Round((totalScore + jumpMetres + RingBonus + targetBonus) * 10f) / 10f;
+            showResultAt = Time.time + .9f;
+            phase = Phase.Result;
+            return;
+        }
+        UpdateFallenPins();
         remainingRack = new Pose?[pins.Length];
+        pinsDown = 0;
         for (int i = 0; i < pins.Length; i++)
         {
             Rigidbody pin = pins[i];
-            if (!pin.gameObject.activeSelf) continue;
+            if (!pinsInRound[i]) continue;
             if (knockedDown[i])
                 pinsDown++;
             else
                 remainingRack[i] = new Pose(pin.position, pin.rotation);
+            if (!pin.gameObject.activeInHierarchy || pin.isKinematic) continue;
+            // Freeze the scoring snapshot so a survivor cannot fall away behind the results panel.
+            pin.linearVelocity = pin.angularVelocity = Vector3.zero;
+            pin.collisionDetectionMode = CollisionDetectionMode.Discrete;
+            pin.isKinematic = true;
         }
         totalScore += RoundPoints;
         phase = Phase.Result;
     }
 
-    static bool BodiesSettled(IReadOnlyList<Rigidbody> bodies)
+    bool BodiesSettled(IReadOnlyList<Rigidbody> bodies, bool ignoreLostPins = false)
     {
         for (int i = 0; i < bodies.Count; i++)
         {
             Rigidbody body = bodies[i];
+            if (ignoreLostPins && PinOutOfPlay(body)) continue;
             if (body.gameObject.activeInHierarchy && !body.IsSleeping() &&
                 (body.linearVelocity.sqrMagnitude > .09f || body.angularVelocity.sqrMagnitude > 1f))
                 return false;
@@ -555,7 +742,7 @@ public sealed class StuntBowling : MonoBehaviour
         return true;
     }
 
-    void StopDriver(Vector3 recoveryOffset)
+    void StopDriver()
     {
         foreach (Rigidbody body in driver.Bodies)
         {
@@ -563,7 +750,6 @@ public sealed class StuntBowling : MonoBehaviour
             body.angularVelocity = Vector3.zero;
             body.collisionDetectionMode = CollisionDetectionMode.Discrete;
             body.isKinematic = true;
-            if (recoveryOffset != Vector3.zero) body.position += recoveryOffset;
         }
     }
 
@@ -600,8 +786,11 @@ public sealed class StuntBowling : MonoBehaviour
         Vector3 position = carBody.position;
         Vector3 velocity = carBody.linearVelocity;
         float front = carCollider.bounds.max.z - car.position.z;
-        float stopZ = HighJump ? runwayBounds.max.z - front : fence.position.z - .1f - front;
-        if (HighJump && (phase is Phase.Driving or Phase.Aiming) && jumpCourse.PastLip(position))
+        bool ejectAtFence = Football || !JumpEvent || Darts || RingOfFire;
+        float stopZ = ejectAtFence ? fence.position.z - .1f - front :
+            (RingOfFire ? distanceOrigin.position.z : runwayBounds.max.z) - front;
+        bool pastLip = LongJump ? position.z >= distanceOrigin.position.z : jumpCourse && jumpCourse.PastLip(position);
+        if (JumpEvent && !Football && !RingOfFire && !Darts && (phase is Phase.Driving or Phase.Aiming) && pastLip)
         {
             bool grounded = false;
             foreach (var wheel in carController.wheels) grounded |= wheel.wheelCollider.isGrounded;
@@ -617,7 +806,7 @@ public sealed class StuntBowling : MonoBehaviour
             {
                 CancelAim();
                 ResetControls();
-                FinishShot(Vector3.zero);
+                FinishShot();
             }
         }
         float x = Mathf.Clamp(position.x, -RoadHalfWidth, RoadHalfWidth);
@@ -635,8 +824,8 @@ public sealed class StuntBowling : MonoBehaviour
             return;
         }
         // Include the contact margin: physics can stop the bumper just shy of the clamp.
-        if (!HighJump && (phase is Phase.Ready or Phase.Driving or Phase.Aiming) && position.z >= stopZ - .04f)
-            Launch(phase == Phase.Aiming ? AimCharge : .5f);
+        if (ejectAtFence && (phase is Phase.Ready or Phase.Driving or Phase.Aiming) && position.z >= stopZ - .04f)
+            Launch(Darts ? 0f : phase == Phase.Aiming ? AimCharge : .5f);
 
         if (x == position.x && z == position.z) return;
 
@@ -676,23 +865,35 @@ public sealed class StuntBowling : MonoBehaviour
         }
     }
 
-    void DrawTrajectory()
+    void ToggleMenu()
     {
-        Vector3 origin = LaunchOrigin;
-        Vector3 velocity = LaunchVelocity(origin, AimCharge);
-        Vector3 acceleration = FlightGravity;
-        float gravity = -acceleration.y;
-        float duration = (velocity.y + Mathf.Sqrt(velocity.y * velocity.y + 2f * gravity * origin.y)) / gravity;
-        arc.positionCount = 48;
-        for (int i = 0; i < arc.positionCount; i++)
+        if (menuOpen)
         {
-            float t = duration * i / (arc.positionCount - 1);
-            arc.SetPosition(i, origin + velocity * t + .5f * acceleration * t * t);
+            goAt += Time.unscaledTime - menuOpenedAt;
+            menuOpen = false;
+            Clock(phase == Phase.Flying && boneDamage.Remaining > 0f ? .18f : phase == Phase.Aiming ? AimTimeScale : 1f);
         }
+        else
+        {
+            ResetControls();
+            airSteer = 0;
+            menuOpenedAt = Time.unscaledTime;
+            menuOpen = true;
+            Time.timeScale = 0f;
+        }
+        stuntSound.Pause(menuOpen);
     }
 
     void Update()
     {
+        if (Input.GetKeyDown(KeyCode.Escape)) { ToggleMenu(); return; }
+        if (menuOpen) return;
+        if (phase == Phase.Flying)
+        {
+            if (boneDamage.Tick(Time.unscaledDeltaTime)) stuntSound.BoneBreak();
+            Clock(boneDamage.Remaining > 0f ? .18f : 1f);
+        }
+        stuntSound.UpdateEngine(carBody.linearVelocity.magnitude, NitroActive ? 1f : throttle, ejected);
         ReadNudge();
         carSpeed = Vector3.Dot(carBody.linearVelocity, car.forward);
         if (phase == Phase.Countdown)
@@ -709,40 +910,45 @@ public sealed class StuntBowling : MonoBehaviour
         else if (phase == Phase.Aiming && aimFinger == -1 && Input.GetKeyUp(KeyCode.Space)) ReleaseAim();
 
         bool gas = Input.GetKey(KeyCode.W);
-        if (phase == Phase.Ready && (gas || stick.y > 0f || NitroActive)) phase = Phase.Driving;
+        if (phase == Phase.Ready && (gas || stick.y > 0f)) phase = Phase.Driving;
         if (phase == Phase.Driving || phase == Phase.Aiming)
         {
             throttle = Input.GetKey(KeyCode.S) ? -1f : gas ? 1f : Mathf.Max(0f, stick.y);
             float keyboardSteer = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
             steering = Mathf.Clamp(stick.x + keyboardSteer, -1f, 1f);
         }
-        if (phase == Phase.Aiming)
-        {
-            arc.enabled = !HighJump && FacingRack;
-            if (arc.enabled) DrawTrajectory();
-        }
 
     }
     void LateUpdate()
     {
+        if (menuOpen) return;
         if (ejected) driver.ApplyPhysicsPose();
         Follow(false);
     }
     void Follow(bool snap)
     {
         bool flying = ejected;
+        if (Football && flying && football.Points > 0 && !waterSplash)
+        {
+            float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, football.transform.TransformPoint(new Vector3(-4f, 13f, -36f)), blend);
+            Quaternion look = Quaternion.LookRotation(football.transform.TransformPoint(new Vector3(0f, 9f, 2f)) - cam.transform.position);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, look, blend);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 48f, blend);
+            return;
+        }
         // LateUpdate can read the interpolated render pose instead of the last physics step.
         Vector3 focus = flying ? driver.Chest.position : car.position + Vector3.up;
         Vector3 heading = flying ? flightHeading : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
         Vector2 framing = flying ? new Vector2(4.8f, 2f) : new Vector2(4.7f, 1.55f);
-        if (HighJump && !LongJump && tookOff)
+        if (JumpEvent && !LongJump && tookOff)
         {
             heading = new Vector3(-.84f, 0f, .54f);
             framing = new Vector2(6.8f, 2.5f);
         }
         float focusBlend = snap ? 1f : 1f - Mathf.Exp(-20f * Time.unscaledDeltaTime);
         float framingBlend = snap ? 1f : 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime);
-        cameraFocus = flying && HighJump ? focus : Vector3.Lerp(cameraFocus, focus, focusBlend);
+        cameraFocus = flying && JumpEvent ? focus : Vector3.Lerp(cameraFocus, focus, focusBlend);
         cameraHeading = snap ? heading : Vector3.Slerp(cameraHeading, heading, framingBlend);
         cameraFraming = Vector2.Lerp(cameraFraming, framing, framingBlend);
         cameraLead = Mathf.Lerp(cameraLead, flying ? .4f : 4.2f, framingBlend);
@@ -804,13 +1010,10 @@ public sealed class StuntBowling : MonoBehaviour
         float start = safe.xMin / GuiScale + 16;
         float end = safe.xMax / GuiScale - 16;
         float bottom = (Screen.height - safe.yMin) / GuiScale - 16;
-        left = new Rect(start, bottom - 64, 68, 64);
-        right = new Rect(left.xMax + 8, left.y, 68, 64);
+        left = new Rect(start, bottom - 92, 104, 92);
+        right = new Rect(left.xMax + 12, left.y, 104, 92);
         aim = new Rect(end - 116, bottom - BowlingHud.SpeedometerSize - 52f, 116, 44);
     }
-
-    static Rect NitroRect(Rect charge) =>
-        new Rect(charge.x, charge.y - charge.height - 8f, charge.width, charge.height);
 
     static float StickAxis(float drag)
     {
@@ -831,32 +1034,17 @@ public sealed class StuntBowling : MonoBehaviour
             mouseCharging = false;
             if (phase == Phase.Aiming) ReleaseAim();
         }
-        bool held = Input.GetKey(KeyCode.LeftShift) ||
-            (Input.GetMouseButton(0) && NitroRect(charge).Contains(point) && !mouseCharging);
-        if (desktopNitroHeld && !held) nitroUntil = Time.unscaledTime + NitroAfterRelease;
-        desktopNitroHeld = held;
     }
 
     void ReadTouchControls()
     {
         TouchControlRects(out _, out _, out Rect aim);
-        bool drivingTouchFound = false, aimFingerFound = false, nitroTouchFound = false;
-        Rect nitro = NitroRect(aim);
+        bool drivingTouchFound = false, aimFingerFound = false;
         Rect safe = Screen.safeArea;
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch touch = Input.GetTouch(i);
             bool ended = touch.phase is TouchPhase.Ended or TouchPhase.Canceled;
-            if (touch.fingerId == nitroFinger)
-            {
-                nitroTouchFound = true;
-                if (ended)
-                {
-                    nitroFinger = -1;
-                    nitroUntil = touch.phase == TouchPhase.Ended ? Time.unscaledTime + NitroAfterRelease : 0f;
-                }
-                continue;
-            }
             if (touch.fingerId == aimFinger)
             {
                 aimFingerFound = true;
@@ -876,11 +1064,6 @@ public sealed class StuntBowling : MonoBehaviour
                     driveFinger = touch.fingerId;
                     stickOrigin = point;
                 }
-                else if (nitro.Contains(point) && nitroFinger == -1)
-                {
-                    nitroFinger = touch.fingerId;
-                    nitroTouchFound = true;
-                }
                 else if (aim.Contains(point) && CanAim)
                 {
                     Aim(touch.fingerId);
@@ -891,11 +1074,6 @@ public sealed class StuntBowling : MonoBehaviour
             drivingTouchFound = true;
             Vector2 delta = point - stickOrigin;
             stick = new Vector2(StickAxis(delta.x), StickAxis(-delta.y));
-        }
-        if (nitroFinger != -1 && !nitroTouchFound)
-        {
-            nitroFinger = -1;
-            nitroUntil = 0f;
         }
         if (!drivingTouchFound)
         {
@@ -929,20 +1107,36 @@ public sealed class StuntBowling : MonoBehaviour
         float force = playing && phase == Phase.Aiming ? AimCharge : launchForce;
 
         int roundHits = 0;
-        if (!HighJump && knockedDown != null)
+        if (!JumpEvent && knockedDown != null)
             foreach (bool hit in knockedDown)
                 if (hit) roundHits++;
-        hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore,
-            HighJump ? "MAX JUMP" : "PINS DOWN", HighJump ? $"{bestJump:0.#} m" : $"{roundHits}/{(playing ? pinsAtRoundStart : pins.Length)}");
-        hud.DrawInstruments(rightEdge, bottom,
-            playing ? new Vector2(carBody.linearVelocity.x, carBody.linearVelocity.z).magnitude * 3.6f : 0f,
-            force);
+        if (Football) hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore, "GOAL", football.Points.ToString());
+        else if (Darts) hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore, "TILES", dartTilesHit.ToString());
+        else
+            hud.DrawScore(leftEdge, top, round, RoundsPerMatch, totalScore,
+                RingOfFire ? "RINGS" : JumpEvent ? "MAX JUMP" : "PINS DOWN", fireRings != null ? $"{fireRings.Hits}/{fireRings.Count}" : JumpEvent ? $"{bestJump:0.#} m" : $"{roundHits}/{(playing ? pinsAtRoundStart : pins.Length)}");
+        if (phase != Phase.Result && boneDamage.Remaining <= 0f)
+            hud.DrawInstruments(rightEdge, bottom,
+                playing ? new Vector2(carBody.linearVelocity.x, carBody.linearVelocity.z).magnitude * 3.6f : 0f,
+                force);
         if (!playing)
         {
             GUI.matrix = matrix;
             return;
         }
 
+        if (menuOpen)
+        {
+            hud.DrawPausePanel(center);
+            if (hud.PauseChoice(center, 0, "RESUME")) ToggleMenu();
+            if (hud.PauseChoice(center, 1, "STUNT SELECT"))
+            {
+                nextRound = null;
+                SceneManager.LoadScene("MainMenu");
+            }
+            GUI.matrix = matrix;
+            return;
+        }
         if (hud.MenuButton(new Rect(rightEdge - 94f, top, 44f, 44f), true))
         {
             nextRound = null;
@@ -950,26 +1144,22 @@ public sealed class StuntBowling : MonoBehaviour
         }
         if (hud.MenuButton(new Rect(rightEdge - 44f, top, 44f, 44f), false))
         {
-            nextRound = null;
-            SceneManager.LoadScene("MainMenu");
+            ToggleMenu();
+            GUI.matrix = matrix;
+            return;
         }
-        if (HighJump && ejected && phase == Phase.Flying)
-            hud.DrawPrompt(new Rect(center.x - 54f, top, 108f, 30f), $"{jumpMetres:F1} m");
+        if (waterSplash && phase == Phase.Flying)
+            hud.DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");
+        else if (Football && phase == Phase.Flying && Time.time < bonusUntil)
+            hud.DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), $"{football.Result} +{football.Points}");
+        if (!waterSplash && Darts && phase == Phase.Flying && Time.time < bonusUntil)
+            hud.DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), $"{dartPoints} POINTS");
+        if (!waterSplash && JumpEvent && !Darts && !Football && ejected && phase == Phase.Flying)
+            hud.DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), Time.time < bonusUntil
+                ? (targetBonus > 0 ? $"TARGET +{targetBonus}" : $"RING +{FireRingCourse.BonusPerRing}") : $"{jumpMetres:F1} m");
         if (canDrive)
         {
-            string prompt = null;
-            if (HighJump)
-            {
-                if (phase == Phase.Aiming) prompt = "Release to eject";
-                else if (CanAim) prompt = mobile ? null : "Hold Space to charge force";
-                else prompt = "Accelerate to charge";
-            }
-            else if (phase == Phase.Aiming)
-                prompt = FacingRack ? "Release to launch" : "Steer toward the pins";
-            else if (CanAim)
-                prompt = mobile ? null : "Hold Space to charge force";
-            else if (car.position.z >= launchZone.position.z)
-                prompt = "Build forward speed to aim";
+            string prompt = phase == Phase.Aiming ? "Release to eject" : mobile ? null : "Hold Space to charge force";
             if (prompt != null)
                 hud.DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), prompt);
 
@@ -977,11 +1167,8 @@ public sealed class StuntBowling : MonoBehaviour
                 TouchControlRects(out _, out _, out Rect aim);
                 Vector2 origin = driveFinger >= 0 ? stickOrigin : new Vector2(leftEdge + 58f, bottom - 58f);
                 if (mobile) hud.DrawDrivePad(origin, stick, StickTravel);
-                float remaining = nitroUntil - Time.unscaledTime;
-                string nitroLabel = nitroFinger < 0 && !desktopNitroHeld && remaining > 0f ? $"NITRO  {Mathf.CeilToInt(remaining)}s" : "NITRO";
-                hud.DrawAction(NitroRect(aim), nitroLabel, false, NitroActive);
                 GUI.enabled = CanAim || phase == Phase.Aiming;
-                hud.DrawAction(aim, phase == Phase.Aiming ? "RELEASE" : "CHARGE", true);
+                hud.DrawChargeButton(aim, phase == Phase.Aiming ? "RELEASE" : "CHARGE");
                 GUI.enabled = true;
             }
         }
@@ -991,18 +1178,30 @@ public sealed class StuntBowling : MonoBehaviour
             if (mobile)
             {
                 TouchControlRects(out Rect left, out Rect right, out _);
-                hud.DrawPrompt(left, "◀ NUDGE");
-                hud.DrawPrompt(right, "NUDGE ▶");
+                hud.DrawSteerButton(left, false, airSteer < 0);
+                hud.DrawSteerButton(right, true, airSteer > 0);
             }
-            else hud.DrawPrompt(new Rect(center.x - 90f, top, 180f, 30f), "A / D   Nudge once");
+            else hud.DrawPrompt(new Rect(center.x - 90f, top + 34f, 180f, 30f), "Hold A / D to steer");
         }
 
+        if (playing && !menuOpen && phase == Phase.Flying && boneDamage.Remaining > 0f)
+        {
+            Vector3 hit = cam.WorldToScreenPoint(boneDamage.ImpactPoint);
+            Vector2 anchor = new(hit.x / GuiScale, (Screen.height - hit.y) / GuiScale);
+            hud.DrawBoneBreak(new Vector2(rightEdge - 105f, center.y), boneDamage,
+                hit.z > 0f ? anchor : new Vector2(rightEdge - 105f, center.y));
+        }
+        Vector2 resultCenter = center + Vector2.right * 95f;
+        if (phase == Phase.Result && Time.time >= showResultAt)
+            hud.DrawBoneMap(new Rect(center.x - 290f, center.y - 146f, 240f, 292f), boneDamage);
         float untilGo = goAt - Time.unscaledTime;
         if (phase == Phase.Countdown || (canDrive && untilGo > -ShowGoSeconds))
             hud.DrawCountdown(center, untilGo);
         else if (phase == Phase.Result && Time.time >= showResultAt &&
-                 (HighJump ? hud.DrawJumpResult(center, jumpMetres, bestJump, totalScore, MatchFinished, LongJump) :
-                 hud.DrawResult(center, pinsDown, pinsAtRoundStart, PointsPerPin, MatchFinished, Mathf.RoundToInt(totalScore))))
+                 (Football ? hud.DrawFootballResult(resultCenter, waterSplash ? "SPLASH!" : football.Result, football.Points, totalScore, MatchFinished) :
+                  Darts ? hud.DrawDartsResult(resultCenter, dartPoints, totalScore, MatchFinished) :
+                  JumpEvent ? hud.DrawJumpResult(resultCenter, jumpMetres, bestJump, totalScore, MatchFinished, LongJump, RingOfFire, RingBonus, targetBonus) :
+                 hud.DrawResult(resultCenter, pinsDown, pinsAtRoundStart, PointsPerPin, MatchFinished, Mathf.RoundToInt(totalScore))))
             AdvanceRound();
 
         GUI.matrix = matrix;

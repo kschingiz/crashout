@@ -7,7 +7,8 @@ public sealed class BowlingHud : MonoBehaviour
     static readonly Color TextColor = new(.95f, .90f, .82f);
     static readonly Color AccentColor = new(1f, .70f, .10f);
     GUIStyle caption, value, speed, message, countdown, action, darkAction, graphite, amber;
-    Texture2D icons;
+    Texture2D icons, skeleton;
+    Texture2D[] boneFrames;
     [SerializeField] StuntBowling game;
     [SerializeField] Texture2D dial, needle, forceGauge;
     internal const float SpeedometerSize = 145f;
@@ -25,6 +26,11 @@ public sealed class BowlingHud : MonoBehaviour
         graphite = PlateStyle("GraphitePlate");
         amber = PlateStyle("AmberPlate");
         icons = Resources.Load<Texture2D>("DockyardHUD/ControlIcons");
+        skeleton = Resources.Load<Texture2D>("BoneDamage/Skeleton");
+        string[] anatomy = { "Skull", "Ribs", "Pelvis", "Humerus", "Forearm", "Femur", "Shin", "Spine" };
+        boneFrames = new Texture2D[anatomy.Length];
+        for (int i = 0; i < anatomy.Length; i++)
+            boneFrames[i] = Resources.Load<Texture2D>("BoneDamage/" + anatomy[i]);
     }
 
     static GUIStyle PlateStyle(string name) => new GUIStyle
@@ -57,13 +63,21 @@ public sealed class BowlingHud : MonoBehaviour
         return GUI.Button(rect, new GUIContent("", restart ? "Restart" : "Stunt menu"), GUIStyle.none);
     }
 
-    public void DrawAction(Rect rect, string text, bool charge, bool active = false)
+    public void DrawChargeButton(Rect rect, string text)
     {
-        Panel(rect, charge);
-        if (active) Shape(new Rect(rect.x + 10f, rect.yMax - 4f, rect.width - 20f, 2f), AccentColor);
-        DrawIcon(new Rect(rect.x + 6f, rect.center.y - 11f, 22f, 22f), charge ? 3 : 2);
-        GUI.Label(new Rect(rect.x + 26f, rect.y, rect.width - 31f, rect.height), text, charge ? darkAction : action);
+        Panel(rect, true);
+        DrawIcon(new Rect(rect.x + 6f, rect.center.y - 11f, 22f, 22f), 3);
+        GUI.Label(new Rect(rect.x + 26f, rect.y, rect.width - 31f, rect.height), text, darkAction);
     }
+
+    public void DrawPausePanel(Vector2 center)
+    {
+        Panel(new Rect(center.x - 124, center.y - 86, 248, 172));
+        GUI.Label(new Rect(center.x - 110, center.y - 70, 220, 30), "STUNT PAUSED", value);
+    }
+
+    public bool PauseChoice(Vector2 center, int row, string label) =>
+        TextButton(new Rect(center.x - 96, center.y - 24 + row * 47, 192, 39), label);
 
     bool TextButton(Rect rect, string text)
     {
@@ -146,6 +160,13 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(rect, text, message);
     }
 
+    public void DrawSteerButton(Rect rect, bool right, bool pressed)
+    {
+        Panel(rect);
+        GUI.Label(rect, right ? "STEER ▶" : "◀ STEER", action);
+        if (pressed) Shape(new Rect(rect.x + 12f, rect.yMax - 7f, rect.width - 24f, 3f), AccentColor);
+    }
+
     public void DrawCountdown(Vector2 center, float remaining)
     {
         Rect rect = new(center.x - 81f, center.y - 47f, 162f, 94f);
@@ -154,13 +175,34 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(rect, text, countdown);
     }
 
-    public bool DrawJumpResult(Vector2 center, float height, float best, float total, bool lastRound, bool longJump)
+    public bool DrawFootballResult(Vector2 center, string result, int points, float total, bool lastRound)
     {
         Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
         Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), longJump ? "LONG JUMP" : "HIGH JUMP", caption);
+        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "FOOTBALL · " + result, caption);
+        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
+        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), $"Total score  {total:0}", message);
+        return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+    }
+
+    public bool DrawDartsResult(Vector2 center, int points, float total, bool lastRound)
+    {
+        Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
+        Panel(rect);
+        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "DARTS", caption);
+        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
+        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), $"Total score  {total:0}", message);
+        return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+    }
+
+    public bool DrawJumpResult(Vector2 center, float height, float best, float total, bool lastRound, bool longJump, bool fire, int bonus, int targetBonus)
+    {
+        Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
+        Panel(rect);
+        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), fire ? "RING OF FIRE" : longJump ? "LONG JUMP" : "HIGH JUMP", caption);
         GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"{height:F1} m", speed);
-        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), $"Max jump  {best:0.#} m     Score  {total:0.#}", message);
+        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), fire ? $"Rings +{bonus}   Target +{targetBonus}" : $"Max jump  {best:0.#} m     Score  {total:0.#}", message);
+        if (fire) GUI.Label(new Rect(rect.x, rect.y + 92f, rect.width, 16f), $"Score {total:0.#}", caption);
         return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
     }
 
@@ -175,5 +217,89 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(new Rect(rect.x, rect.y + 90f, rect.width, 20f),
             $"{(lastRound ? "Final score" : "Total score")}  {total:N0}", value);
         return TextButton(new Rect(rect.x + 37f, rect.y + 120f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+    }
+    // Bounds in the generated front-view skeleton, measured from the top left.
+    static readonly Rect[] BoneRegions =
+    {
+        new(.405f, .025f, .19f, .135f), new(.35f, .16f, .30f, .23f),
+        new(.355f, .39f, .29f, .105f),
+        new(.62f, .19f, .11f, .155f), new(.66f, .345f, .19f, .23f),
+        new(.27f, .19f, .11f, .155f), new(.15f, .345f, .19f, .23f),
+        new(.54f, .495f, .105f, .19f), new(.54f, .685f, .16f, .29f),
+        new(.355f, .495f, .105f, .19f), new(.30f, .685f, .16f, .29f),
+        new(.477f, .16f, .073f, .23f)
+    };
+    static readonly int[] BoneArt = { 0, 1, 2, 3, 4, 3, 4, 5, 6, 5, 6, 7 };
+
+    static void Stroke(Vector2 a, Vector2 b, float width, Color color)
+    {
+        Matrix4x4 previous = GUI.matrix;
+        GUI.matrix = previous * Matrix4x4.Translate(a) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.right, b - a)));
+        Shape(new Rect(0, -width * .5f, Vector2.Distance(a, b), width), color, width * .5f);
+        GUI.matrix = previous;
+    }
+
+    internal void DrawBoneMap(Rect rect, StuntBoneDamage damage)
+    {
+        Panel(rect);
+        GUI.Label(new Rect(rect.x, rect.y + 7f, rect.width, 23f), "ROUND DAMAGE", value);
+        GUI.Label(new Rect(rect.x, rect.y + 31f, rect.width, 18f), $"{damage.Count} / {StuntBoneDamage.Bones.Length} REGIONS CRUSHED", caption);
+        if (!skeleton) return;
+        float height = rect.height - 57f;
+        float width = height * skeleton.width / skeleton.height;
+        Rect image = new(rect.center.x - width * .5f, rect.y + 51f, width, height);
+        GUI.DrawTexture(image, skeleton);
+        Color previous = GUI.color;
+        GUI.color = new Color(1f, .52f, .12f) * previous;
+        for (int i = 0; i < BoneRegions.Length; i++)
+        {
+            if (!damage.IsBroken(i)) continue;
+            Rect region = BoneRegions[i];
+            Rect target = new(image.x + region.x * image.width, image.y + region.y * image.height,
+                region.width * image.width, region.height * image.height);
+            GUI.DrawTextureWithTexCoords(target, skeleton,
+                new Rect(region.x, 1f - region.yMax, region.width, region.height));
+        }
+        // Keep the central spine distinct when only the surrounding ribs are fractured.
+        if (damage.IsBroken(1) && !damage.IsBroken(11))
+        {
+            GUI.color = previous;
+            Rect spine = BoneRegions[11];
+            GUI.DrawTextureWithTexCoords(new Rect(image.x + spine.x * image.width, image.y + spine.y * image.height,
+                spine.width * image.width, spine.height * image.height), skeleton,
+                new Rect(spine.x, 1f - spine.yMax, spine.width, spine.height));
+        }
+        GUI.color = previous;
+    }
+
+    internal void DrawBoneBreak(Vector2 center, StuntBoneDamage damage, Vector2 hit)
+    {
+        int region = damage.Active;
+        if (region < 0 || boneFrames == null) return;
+        Texture2D frames = boneFrames[BoneArt[region]];
+        if (!frames) return;
+        float p = damage.Progress;
+        int frame = p < .18f ? 0 : p < .36f ? 1 : p < .64f ? 2 : 3;
+        Stroke(hit, center, 1.5f, AccentColor);
+        Shape(new Rect(hit.x - 4f, hit.y - 4f, 8f, 8f), AccentColor, 4f);
+        Rect panel = new(center.x - 103f, center.y - 109f, 206f, 254f);
+        Panel(panel);
+        Shape(new Rect(panel.x + 12f, panel.y + 11f, panel.width - 24f, 2f), AccentColor);
+        GUI.Label(new Rect(panel.x, panel.y + 18f, panel.width, 20f), StuntBoneDamage.Names[region], caption);
+        float size = Mathf.Lerp(158f, 181f, Mathf.Clamp01(p * 7f));
+        Vector2 pivot = center + Vector2.up * 4f;
+        float shake = frame == 1 ? Mathf.Sin(p * 140f) * 2f : 0f;
+        Rect image = new(pivot.x - size * .5f + shake, pivot.y - size * .5f, size, size);
+        Matrix4x4 previous = GUI.matrix;
+        float angle = region is >= 3 and <= 10 ? -24f : -5f;
+        GUI.matrix = previous * Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, angle)) * Matrix4x4.Translate(-pivot);
+        // Each anatomy sheet is a 2 x 2 animation: intact, cracked, snapped, shattered.
+        float u = frame % 2 * .5f;
+        float v = frame < 2 ? .5f : 0f;
+        bool mirror = region is 5 or 6 or 9 or 10;
+        GUI.DrawTextureWithTexCoords(image, frames,
+            new Rect(mirror ? u + .5f : u, v, mirror ? -.5f : .5f, .5f));
+        GUI.matrix = previous;
+        GUI.Label(new Rect(panel.x, panel.yMax - 34f, panel.width, 25f), "BONE CRUSHED", value);
     }
 }

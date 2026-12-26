@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: b332d3d30486a11439d1e42e5b764ca7
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 433716
+  packageName: Hypercar Celestia
+  packageVersion: 1.0
+  assetPath: Assets/Hypercar Celestia/Materials/mat_mesh.mat
+  uploadId: 1058362

@@ -4,6 +4,7 @@ Shader "Crashout/Weathered car paint"
     {
         _MainTex ("Car palette", 2D) = "white" {}
         _Grain ("Surface grain", 2D) = "gray" {}
+        _WearTex ("Chipped enamel", 2D) = "white" {}
         _Paint ("Oxide red paint", Color) = (.48,.16,.13,1)
         _Stripe ("Faded ivory", Color) = (.78,.72,.59,1)
     }
@@ -13,7 +14,7 @@ Shader "Crashout/Weathered car paint"
         CGPROGRAM
         #pragma surface surf Standard vertex:vert
         #pragma target 3.0
-        sampler2D _MainTex, _Grain;
+        sampler2D _MainTex, _Grain, _WearTex;
         fixed4 _Paint, _Stripe;
         struct Input { float2 uv_MainTex; float3 bodyPosition; };
         void vert(inout appdata_full v, out Input data)
@@ -35,13 +36,14 @@ Shader "Crashout/Weathered car paint"
             half3 paint = lerp(_Paint.rgb, _Stripe.rgb, stripe);
             paint *= (.67+.46*palette.r) * (.77+.68*grain);
             half dust = saturate(.62-p.y*.58) * saturate(.32+roughness);
-            paint = lerp(paint, half3(.24,.17,.11), dust*.58);
+            paint = lerp(paint, half3(.24,.17,.11), dust*.46);
             // Irregular chips reveal oxidized steel along the lower quarter panels.
-            half wear = smoothstep(.48, .70, roughness * .60 + grain * .40 + dust * .28);
-            paint = lerp(paint, lerp(half3(.18,.09,.045), half3(.34,.22,.13), grain), wear * .76);
+            half3 oxide = tex2D(_WearTex, uv * .86).rgb;
+            half wear = 1 - smoothstep(.075, .39 + .12 * dust, oxide.g);
+            paint = lerp(paint, oxide * half3(1.35,.89,.68) + .017, wear);
             o.Albedo = lerp(palette, paint, panel);
-            o.Metallic = .12*panel;
-            o.Smoothness = lerp(.26, .31-dust*.14, panel);
+            o.Metallic = .30*panel;
+            o.Smoothness = lerp(.26, .64-dust*.24-wear*.18, panel);
         }
         ENDCG
     }

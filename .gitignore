@@ -135,3 +135,7 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local builds, verification captures, and raw chat attachments
+/output/
+/.codex-attachments/
