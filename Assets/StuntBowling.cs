@@ -1100,6 +1100,12 @@ public sealed class StuntBowling : MonoBehaviour
         SceneManager.LoadScene(sceneIndex);
     }
 
+    void ReturnToMainMenu()
+    {
+        nextRound = null;
+        SceneManager.LoadScene("MainMenu");
+    }
+
     internal void DrawHud(BowlingHud hud, bool playing)
     {
         Matrix4x4 matrix = GUI.matrix;
@@ -1138,10 +1144,7 @@ public sealed class StuntBowling : MonoBehaviour
             hud.DrawPausePanel(center);
             if (hud.PauseChoice(center, 0, "RESUME")) ToggleMenu();
             if (hud.PauseChoice(center, 1, "STUNT SELECT"))
-            {
-                nextRound = null;
-                SceneManager.LoadScene("MainMenu");
-            }
+                ReturnToMainMenu();
             GUI.matrix = matrix;
             return;
         }
@@ -1199,10 +1202,10 @@ public sealed class StuntBowling : MonoBehaviour
             hud.DrawBoneBreak(new Vector2(rightEdge - 105f, center.y), boneDamage,
                 hit.z > 0f ? anchor : new Vector2(rightEdge - 105f, center.y));
         }
-        Vector2 resultCenter = center + Vector2.right * 95f;
+        Vector2 resultCenter = center + Vector2.right * 137f;
         if (phase == Phase.Result && Time.time >= showResultAt)
         {
-            hud.DrawBoneMap(new Rect(center.x - 290f, center.y - 146f, 240f, 292f), boneDamage);
+            hud.DrawBoneMap(new Rect(center.x - 264f, center.y - 146f, 254f, 326f), boneDamage);
             hud.DrawRecords(resultCenter, StuntRecords.Shared.Summary(RecordStunt), recordNotice);
         }
         float untilGo = goAt - Time.unscaledTime;
@@ -1214,6 +1217,9 @@ public sealed class StuntBowling : MonoBehaviour
                   JumpEvent ? hud.DrawJumpResult(resultCenter, jumpMetres, bestJump, totalScore, MatchFinished, LongJump, RingOfFire, RingBonus, targetBonus) :
                  hud.DrawResult(resultCenter, pinsDown, pinsAtRoundStart, PointsPerPin, MatchFinished, Mathf.RoundToInt(totalScore))))
             AdvanceRound();
+
+        if (phase == Phase.Result && Time.time >= showResultAt && hud.ResultMenuButton(resultCenter))
+            ReturnToMainMenu();
 
         GUI.matrix = matrix;
     }

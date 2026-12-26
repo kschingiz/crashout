@@ -14,9 +14,11 @@ public static class CheckStuntRecords
         {
             var records = new StuntRecords(path);
             Check(!records.Get(StuntMenu.Stunt.LongJump).hasRound, "Fresh install has a record");
+            Check(records.Summary(StuntMenu.Stunt.LongJump) == "", "Empty record placeholder is visible");
             var changed = records.RecordRound(StuntMenu.Stunt.LongJump, 52.3f, 72.3f);
             Check(changed == (StuntRecords.Change.Measurement | StuntRecords.Change.RoundScore), "Single-jump notification incorrect");
             Check(!records.Get(StuntMenu.Stunt.LongJump).hasMatch, "Incomplete match saved as a match record");
+            Check(!records.Summary(StuntMenu.Stunt.LongJump).Contains("3-ROUND"), "Missing match record is visible");
             records.RecordRound(StuntMenu.Stunt.LongJump, 43.2f, 63.2f);
             changed = records.RecordRound(StuntMenu.Stunt.LongJump, 48.1f, 68.1f, 203.6f);
             Check(changed == StuntRecords.Change.MatchScore, "Final round incorrectly replaces best jump");

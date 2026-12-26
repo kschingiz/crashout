@@ -6,7 +6,7 @@ public sealed class BowlingHud : MonoBehaviour
 {
     static readonly Color TextColor = new(.95f, .90f, .82f);
     static readonly Color AccentColor = new(1f, .70f, .10f);
-    GUIStyle caption, value, speed, message, countdown, action, darkAction, graphite, amber;
+    GUIStyle caption, value, speed, message, countdown, action, darkAction, recordMessage, graphite, amber;
     Texture2D icons, skeleton;
     Texture2D[] boneFrames;
     [SerializeField] StuntBowling game;
@@ -23,6 +23,8 @@ public sealed class BowlingHud : MonoBehaviour
         countdown = Label(60, AccentColor, FontStyle.BoldAndItalic);
         action = Label(18, TextColor, FontStyle.BoldAndItalic);
         darkAction = Label(18, new Color(.13f, .11f, .08f), FontStyle.BoldAndItalic);
+        recordMessage = Label(11, AccentColor, FontStyle.Bold);
+        recordMessage.wordWrap = true;
         graphite = PlateStyle("GraphitePlate");
         amber = PlateStyle("AmberPlate");
         icons = Resources.Load<Texture2D>("DockyardHUD/ControlIcons");
@@ -46,6 +48,8 @@ public sealed class BowlingHud : MonoBehaviour
             alignment = TextAnchor.MiddleCenter,
             fontSize = size,
             fontStyle = weight,
+            padding = new RectOffset(),
+            wordWrap = false,
             normal = { textColor = color }
         };
     }
@@ -79,10 +83,10 @@ public sealed class BowlingHud : MonoBehaviour
     public bool PauseChoice(Vector2 center, int row, string label) =>
         TextButton(new Rect(center.x - 96, center.y - 24 + row * 47, 192, 39), label);
 
-    bool TextButton(Rect rect, string text)
+    bool TextButton(Rect rect, string text, bool primary = true)
     {
-        Panel(rect, true);
-        GUI.Label(rect, text, darkAction);
+        Panel(rect, primary);
+        GUI.Label(rect, text, primary ? darkAction : action);
         return GUI.Button(rect, GUIContent.none, GUIStyle.none);
     }
 
@@ -175,59 +179,69 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(rect, text, countdown);
     }
 
+    static Rect ResultRect(Vector2 center) => new(center.x - 127f, center.y - 146f, 254f, 236f);
+
+    bool ContinueButton(Rect rect, bool lastRound) =>
+        TextButton(new Rect(rect.x + 37f, rect.y + 139f, 180f, 36f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+
+    public bool ResultMenuButton(Vector2 center)
+    {
+        Rect rect = ResultRect(center);
+        return TextButton(new Rect(rect.x + 37f, rect.y + 183f, 180f, 34f), "MAIN MENU", false);
+    }
+
     public bool DrawFootballResult(Vector2 center, string result, int points, float total, bool lastRound)
     {
-        Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
+        Rect rect = ResultRect(center);
         Panel(rect);
         GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "FOOTBALL · " + result, caption);
         GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
-        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), $"Total score  {total:0}", message);
-        return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 91f, rect.width - 24f, 28f), $"Total score  {total:0}", message);
+        return ContinueButton(rect, lastRound);
     }
 
     public void DrawRecords(Vector2 center, string records, string notice)
     {
-        Rect rect = new(center.x - 127f, center.y + 94f, 254f, 84f);
+        if (string.IsNullOrEmpty(records)) return;
+        Rect rect = new(center.x - 127f, center.y + 102f, 254f, 78f);
         Panel(rect);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 5f, rect.width - 16f, 40f), records, caption);
-        Color previous = GUI.color;
-        GUI.color = AccentColor;
-        GUI.Label(new Rect(rect.x + 8f, rect.y + 47f, rect.width - 16f, 32f), notice ?? "PERSONAL BESTS", caption);
-        GUI.color = previous;
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 41f, rect.width - 16f, 32f), notice ?? "PERSONAL BESTS", recordMessage);
     }
 
     public bool DrawDartsResult(Vector2 center, int points, float total, bool lastRound)
     {
-        Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
+        Rect rect = ResultRect(center);
         Panel(rect);
         GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "DARTS", caption);
         GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
-        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), $"Total score  {total:0}", message);
-        return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 91f, rect.width - 24f, 28f), $"Total score  {total:0}", message);
+        return ContinueButton(rect, lastRound);
     }
 
     public bool DrawJumpResult(Vector2 center, float height, float best, float total, bool lastRound, bool longJump, bool fire, int bonus, int targetBonus)
     {
-        Rect rect = new(center.x - 120f, center.y - 78f, 240f, 156f);
+        Rect rect = ResultRect(center);
         Panel(rect);
         GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), fire ? "RING OF FIRE" : longJump ? "LONG JUMP" : "HIGH JUMP", caption);
         GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"{height:F1} m", speed);
-        GUI.Label(new Rect(rect.x, rect.y + 73f, rect.width, 22f), fire ? $"Rings +{bonus}   Target +{targetBonus}" : $"Max jump  {best:0.#} m     Score  {total:0.#}", message);
-        if (fire) GUI.Label(new Rect(rect.x, rect.y + 92f, rect.width, 16f), $"Score {total:0.#}", caption);
-        return TextButton(new Rect(rect.x + 30f, rect.y + 109f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f),
+            fire ? $"Rings +{bonus}   Target +{targetBonus}" : $"Max jump  {best:0.#} m", message);
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f), $"Score  {total:0.#}", message);
+        return ContinueButton(rect, lastRound);
     }
 
     public bool DrawResult(Vector2 center, int pinsDown, int pinCount, int pointsPerPin, bool lastRound, int total)
     {
-        Rect rect = new(center.x - 127f, center.y - 83f, 254f, 166f);
+        Rect rect = ResultRect(center);
         Panel(rect);
         GUI.Label(new Rect(rect.x, rect.y + 11f, rect.width, 19f), "PINS KNOCKED DOWN", caption);
         GUI.Label(new Rect(rect.x, rect.y + 31f, rect.width, 33f), $"{pinsDown} / {pinCount}", speed);
-        GUI.Label(new Rect(rect.x, rect.y + 66f, rect.width, 20f),
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f),
             $"{pinsDown} × {pointsPerPin} points  =  +{pinsDown * pointsPerPin}", message);
-        GUI.Label(new Rect(rect.x, rect.y + 90f, rect.width, 20f),
-            $"{(lastRound ? "Final score" : "Total score")}  {total:N0}", value);
-        return TextButton(new Rect(rect.x + 37f, rect.y + 120f, 180f, 34f), lastRound ? "PLAY AGAIN" : "NEXT ROUND");
+        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f),
+            $"{(lastRound ? "Final score" : "Total score")}  {total:N0}", message);
+        return ContinueButton(rect, lastRound);
     }
     // Bounds in the generated front-view skeleton, measured from the top left.
     static readonly Rect[] BoneRegions =

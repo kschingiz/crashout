@@ -130,10 +130,10 @@ public sealed class StuntRecords
     public string Summary(StuntMenu.Stunt stunt)
     {
         Entry entry = Get(stunt);
-        if (!entry.hasRound) return "PERSONAL BESTS\nNO RECORDS YET";
+        if (!entry.hasRound) return "";
         string single = MeasuresJump(stunt)
             ? $"{(stunt == StuntMenu.Stunt.HighJump ? "HEIGHT" : "DISTANCE")}  {entry.bestMeasurement:0.0} m"
             : $"BEST ROUND  {entry.bestRoundScore:0.#}";
-        return single + "\nBEST 3-ROUND SCORE  " + (entry.hasMatch ? $"{entry.bestMatchScore:0.#}" : "—");
+        return single + (entry.hasMatch ? $"\nBEST 3-ROUND SCORE  {entry.bestMatchScore:0.#}" : "");
     }
 }
