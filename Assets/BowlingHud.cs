@@ -4,6 +4,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class BowlingHud : MonoBehaviour
 {
+    public enum RankingChoice { None, Play, MainMenu }
     static readonly Color TextColor = new(.95f, .90f, .82f);
     static readonly Color AccentColor = new(1f, .70f, .10f);
     GUIStyle caption, value, speed, message, countdown, action, darkAction, recordMessage, graphite, amber, rankingName;
@@ -201,7 +202,7 @@ public sealed class BowlingHud : MonoBehaviour
 
     public bool LeaderboardButton(Rect rect) => TextButton(rect, "GLOBAL RANKINGS", false);
 
-    public void DrawLeaderboardPopup(StuntLeaderboardPopup popup, Rect area)
+    public RankingChoice DrawLeaderboardPopup(StuntLeaderboardPopup popup, Rect area)
     {
         Panel(area);
         float x = area.x + 18f, width = area.width - 36f;
@@ -251,10 +252,9 @@ public sealed class BowlingHud : MonoBehaviour
             popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." :
             !popup.Loading && popup.Error == null && popup.Player == null ? "No global record yet." : null;
         if (notice != null) GUI.Label(new Rect(x, area.yMax - 65f, width, 25f), notice, recordMessage);
-        GUI.enabled = !popup.Loading;
-        if (TextButton(new Rect(x, area.yMax - 39f, 140f, 29f), "REFRESH", false)) _ = popup.LoadAsync();
-        GUI.enabled = true;
-        if (TextButton(new Rect(area.xMax - 208f, area.yMax - 39f, 190f, 29f), "CONTINUE")) popup.Visible = false;
+        if (TextButton(new Rect(x, area.yMax - 39f, 190f, 29f), "MAIN MENU", false)) return RankingChoice.MainMenu;
+        if (TextButton(new Rect(area.xMax - 208f, area.yMax - 39f, 190f, 29f), popup.MatchFinished ? "PLAY AGAIN" : "NEXT ROUND")) return RankingChoice.Play;
+        return RankingChoice.None;
     }
 
     public void DrawFreeFallScore(float x, float y, float score, float altitude, int broken)

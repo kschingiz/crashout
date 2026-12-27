@@ -80,7 +80,7 @@ public static class CheckPersonalLeaderboard
         }
         return "PASS: all 12 leaderboard configurations import as descending/KeepBest with no buckets or resets";
     }
-    public static async Task<string> Preview(int rank=500)
+    public static async Task<string> Preview(int rank=500, int round=1)
     {
         var backend=new Backend{rank=rank};var online=new StuntOnline(true,backend){PromptHandled=true};
         int previousConsent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);await online.SignInAsync();
@@ -89,6 +89,7 @@ public static class CheckPersonalLeaderboard
         typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,online);
         var load=SceneManager.LoadSceneAsync("LongJump");while(!load.isDone)await Task.Delay(20);await Task.Delay(150);
         var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);const BindingFlags F=BindingFlags.NonPublic|BindingFlags.Instance;
+        type.GetField("round",F).SetValue(game,round);
         var phase=type.GetField("phase",F);phase.SetValue(game,Enum.Parse(phase.FieldType,"Flying"));type.GetField("jumpMetres",F).SetValue(game,386.6f);
         type.GetMethod("FinishShot",F).Invoke(game,null);type.GetField("showResultAt",F).SetValue(game,0f);await Task.Delay(100);
         return "Editor-only fake #"+rank+" preview; actual result popup opened automatically";

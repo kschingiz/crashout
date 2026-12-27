@@ -138,7 +138,7 @@ public sealed class StuntOnline
             Debug.Log("[Online] Personal leaderboard loaded.");
             return CombinePersonal(top, nearby);
         }
-        catch { Message = "Couldn't load your global ranking. Try again."; return null; }
+        catch { Message = "Couldn't load your global ranking right now."; return null; }
     }
     public async Task<bool> SubmitRoundAsync(StuntMenu.Stunt stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
     {

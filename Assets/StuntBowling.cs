@@ -1249,6 +1249,13 @@ public sealed class StuntBowling : MonoBehaviour
         SceneManager.LoadScene(sceneIndex);
     }
 
+    void HandleRankingChoice(BowlingHud.RankingChoice choice)
+    {
+        if (phase != Phase.Result) return;
+        if (choice == BowlingHud.RankingChoice.Play) AdvanceRound();
+        else if (choice == BowlingHud.RankingChoice.MainMenu) ReturnToMainMenu();
+    }
+
     void ReturnToMainMenu()
     {
         nextRound = null;
@@ -1272,9 +1279,10 @@ public sealed class StuntBowling : MonoBehaviour
         if (playing && phase == Phase.Result && Time.time >= showResultAt && resultLeaderboard != null && resultLeaderboard.Visible)
         {
             float popupHeight = Mathf.Min(resultLeaderboard.PreferredHeight, bottom - top);
-            hud.DrawLeaderboardPopup(resultLeaderboard, new Rect(center.x - Mathf.Min(500f, rightEdge - leftEdge) / 2f, center.y - popupHeight / 2f,
+            var choice = hud.DrawLeaderboardPopup(resultLeaderboard, new Rect(center.x - Mathf.Min(500f, rightEdge - leftEdge) / 2f, center.y - popupHeight / 2f,
                 Mathf.Min(500f, rightEdge - leftEdge), popupHeight));
             GUI.matrix = matrix;
+            HandleRankingChoice(choice);
             return;
         }
 

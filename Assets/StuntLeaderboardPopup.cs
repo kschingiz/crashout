@@ -44,7 +44,7 @@ public sealed class StuntLeaderboardPopup
             pages[tab] = page;
             if (page == null) Error = online.PlayerId != playerId ? "Sign in again to see your global place." : online.Message;
         }
-        catch { if (current == request) Error = "Couldn't load your global ranking. Try again."; }
+        catch { if (current == request) Error = "Couldn't load your global ranking right now."; }
         finally { if (current == request) Loading = false; }
     }
 }

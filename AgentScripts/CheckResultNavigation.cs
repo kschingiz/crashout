@@ -40,7 +40,7 @@ public static class CheckResultNavigation
                 var message = (GUIStyle)typeof(BowlingHud).GetField("message", flags).GetValue(hud);
                 Check(!message.wordWrap && message.padding.vertical == 0, "Result labels can still wrap or clip vertically");
                 Check(message.CalcHeight(new GUIContent("Score  1055.3"), 230f) <= 26f, "Four-digit score cannot fit its row");
-                type.GetMethod("ReturnToMainMenu", flags).Invoke(game, null);
+                type.GetMethod("HandleRankingChoice", flags).Invoke(game, new object[] { BowlingHud.RankingChoice.MainMenu });
                 await Task.Delay(150);
                 Check(SceneManager.GetActiveScene().name == "MainMenu", "Main Menu action did not navigate");
                 Check(typeof(StuntBowling).GetField("nextRound", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null) == null,
@@ -53,8 +53,16 @@ public static class CheckResultNavigation
                 Check((int)type.GetField("round", flags).GetValue(game) == 1 && (float)type.GetField("totalScore", flags).GetValue(game) == 0f,
                     "Starting again from menu carried an old round or score");
                 Check(new StuntRecords(path).Get(StuntMenu.Stunt.LongJump).bestMeasurement == 386.6f, "Returning to menu lost the record");
+                type.GetField("round", flags).SetValue(game, round);
+                phase.SetValue(game, Enum.Parse(phase.FieldType, "Result"));
+                type.GetMethod("HandleRankingChoice", flags).Invoke(game, new object[] { BowlingHud.RankingChoice.None });
+                Check((int)type.GetField("round", flags).GetValue(game) == round, "No button press advanced the round");
+                type.GetMethod("HandleRankingChoice", flags).Invoke(game, new object[] { BowlingHud.RankingChoice.Play });
+                await Task.Delay(200);
+                game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
+                Check((int)type.GetField("round", flags).GetValue(game) == (round == 3 ? 1 : 3), "Ranking play action did not advance/restart correctly");
             }
-            return "PASS: result label height and no wrapping, Main Menu from rounds 2 and 3, clean new matches, saved records retained, no empty-record menu text";
+            return "PASS: rankings Main Menu, Next Round and Play Again; no action without a click; clean new matches, saved records retained, result labels fit";
         }
         finally
         {
