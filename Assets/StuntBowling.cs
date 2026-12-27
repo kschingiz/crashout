@@ -8,6 +8,7 @@ public sealed class StuntBowling : MonoBehaviour
     [SerializeField] FreeFallCourse freeFall;
     bool FreeFall => freeFall != null;
     Vector3[] freeFallSpin;
+    string onlineRoundPlayer, onlineMatchPlayer;
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
     [SerializeField] HighJumpCourse jumpCourse;
@@ -65,7 +66,7 @@ public sealed class StuntBowling : MonoBehaviour
     readonly RaycastHit[] cameraHits = new RaycastHit[64];
     float cameraLead, baseFieldOfView;
     float carSpeed, aimStartedAt, flightTime, fixedStep;
-    static (int scene, int round, float total, float bestJump, Pose?[] rack)? nextRound;
+    static (int scene, int round, float total, float bestJump, Pose?[] rack, string onlinePlayer)? nextRound;
     Pose?[] remainingRack;
     bool[] knockedDown, pinsInRound;
     RigidbodyConstraints drivingConstraints;
@@ -147,8 +148,11 @@ public sealed class StuntBowling : MonoBehaviour
         drivingConstraints = carBody.constraints;
         carBody.constraints = RigidbodyConstraints.FreezeAll;
         pinsAtRoundStart = pins.Length;
+        onlineRoundPlayer = StuntOnline.Shared.PlayerId;
+        onlineMatchPlayer = onlineRoundPlayer;
         if (nextRound is { } carry && carry.scene == gameObject.scene.buildIndex)
         {
+            onlineMatchPlayer = carry.onlinePlayer == onlineRoundPlayer ? onlineRoundPlayer : null;
             round = carry.round;
             totalScore = carry.total;
             bestJump = carry.bestJump;
@@ -803,6 +807,8 @@ public sealed class StuntBowling : MonoBehaviour
         phase = Phase.Result;
         var changes = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
             Mathf.Round((totalScore - previousScore) * 10f) / 10f, MatchFinished ? totalScore : null);
+        _ = StuntOnline.Shared.SubmitRoundAsync(RecordStunt, Mathf.Round((totalScore - previousScore) * 10f) / 10f,
+            jumpMetres, MatchFinished ? totalScore : null, onlineRoundPlayer, onlineMatchPlayer);
         recordNotice = changes == StuntRecords.Change.None ? null :
             (changes.HasFlag(StuntRecords.Change.Measurement) ? "NEW JUMP BEST!  " : "") +
             (changes.HasFlag(StuntRecords.Change.RoundScore) ? "NEW ROUND BEST!  " : "") +
@@ -1231,7 +1237,7 @@ public sealed class StuntBowling : MonoBehaviour
         int sceneIndex = gameObject.scene.buildIndex;
         // A cleared rack is reset for the next round.
         var rackToCarry = pinsDown == pinsAtRoundStart ? null : remainingRack;
-        nextRound = MatchFinished ? null : (sceneIndex, round + 1, totalScore, bestJump, rackToCarry);
+        nextRound = MatchFinished ? null : (sceneIndex, round + 1, totalScore, bestJump, rackToCarry, onlineMatchPlayer);
         SceneManager.LoadScene(sceneIndex);
     }
 

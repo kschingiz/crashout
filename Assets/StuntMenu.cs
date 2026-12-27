@@ -6,15 +6,15 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public sealed class StuntMenu : MonoBehaviour
+public sealed partial class StuntMenu : MonoBehaviour
 {
-    enum Page { Driver, Car, Stunt }
+    enum Page { Driver, Car, Stunt, Leaderboard, SignIn }
     public enum Stunt { Bowling, HighJump, LongJump, RingOfFire, Darts, Football, FreeFall }
     public static Stunt SelectedStunt { get; private set; } = Stunt.Football;
 
     readonly string[] driverNames = { "DAN", "ELLA" };
     readonly string[] stuntNames = { "BOWLING", "HIGH JUMP", "LONG JUMP", "RING OF FIRE", "DARTS", "FOOTBALL", "FREE FALL" };
-    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire, Stunt.FreeFall };
+    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire };
     readonly Dictionary<string, Sprite> art = new();
     [SerializeField] Texture2D ringOfFirePreview, dartsPreview;
     StuntLoadout loadout;
@@ -32,6 +32,7 @@ public sealed class StuntMenu : MonoBehaviour
 
     void Start()
     {
+        if (SelectedStunt == Stunt.FreeFall) SelectedStunt = Stunt.Football;
         loadout = StuntLoadout.Load();
         driver = PlayerPrefs.GetInt(StuntLoadout.DriverKey, -1);
         car = PlayerPrefs.GetInt(StuntLoadout.CarKey, -1);
@@ -69,6 +70,7 @@ public sealed class StuntMenu : MonoBehaviour
         backgroundCamera.cullingMask = 0;
         StuntMusic.Play(.18f);
         Show(setup ? Page.Driver : Page.Stunt);
+        OfferStartupSignIn();
     }
 
     Sprite Artwork(string key)
@@ -124,7 +126,7 @@ public sealed class StuntMenu : MonoBehaviour
         panel.SetParent(canvasRect, false);
         panel.sizeDelta = new Vector2(1920, 1080);
         Fit();
-
+        if (next is Page.Leaderboard or Page.SignIn) { DrawOnline(next); return; }
 
         // Full-bleed trim extends beyond the safe area. Every interactive element stays inside it.
         Plate("SteelRail", 960, 40, 5000, 80);
@@ -182,6 +184,8 @@ public sealed class StuntMenu : MonoBehaviour
         else
         {
             DrawLoadout();
+            OnlineButton("LEADERBOARD", 300, 234, 410, () => OpenLeaderboard());
+            OnlineButton(StuntOnline.Shared.CanSubmit ? "ACCOUNT" : "SIGN IN", 1640, 234, 350, () => OpenSignIn(Page.Stunt));
             var musicCredit = Plate(null, 1530, 1058, 690, 38);
             musicCredit.color = Color.clear;
             Click(musicCredit, () => Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"));
@@ -299,6 +303,8 @@ public sealed class StuntMenu : MonoBehaviour
 
     void Back()
     {
+        if (page == Page.SignIn) { CloseSignIn(); return; }
+        if (page == Page.Leaderboard) { Show(setup ? Page.Driver : Page.Stunt); return; }
         if (page == Page.Stunt || (setup && page == Page.Driver)) return;
         if (setup) { Show(Page.Driver); return; }
         driver = PlayerPrefs.GetInt(StuntLoadout.DriverKey);

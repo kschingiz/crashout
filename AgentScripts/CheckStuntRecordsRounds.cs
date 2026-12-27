@@ -33,6 +33,7 @@ public static class CheckStuntRecordsRounds
         {
             foreach (StuntMenu.Stunt stunt in Enum.GetValues(typeof(StuntMenu.Stunt)))
             {
+                if (stunt == StuntMenu.Stunt.FreeFall) continue; // Deferred prototype is excluded from release builds.
                 var load = SceneManager.LoadSceneAsync(stunt.ToString());
                 while (!load.isDone) await Task.Delay(20);
                 var game = await Game();
@@ -98,7 +99,7 @@ public static class CheckStuntRecordsRounds
             }
             // Leave the final result visible long enough for presentation to finish.
             await Task.Delay(1200);
-            return "PASS: real FinishShot and scene reloads across all 21 rounds; exact single-round/match/measurement records; no early match writes or duplicate callbacks";
+            return "PASS: real FinishShot and scene reloads across all 18 release rounds; exact single-round/match/measurement records; no early match writes or duplicate callbacks";
         }
         finally
         {
