@@ -5,13 +5,13 @@ The release menu contains six stunts. Free Fall remains in source as a deferred 
 ## Included code
 
 - Authentication 3.9.1, Leaderboards 2.4.1 and their Core dependency, installed with Unity Package Manager.
-- `StuntOnline`: optional account consent, guest reads, submission eligibility, and board IDs.
-- `StuntUgsBackend`: official SDK integration, separate guest/account profiles, browser sign-in, cached-account restoration and serialized service operations.
-- `StuntMenuOnline`: startup account choice, guest browsing, per-stunt/per-record boards, pagination, refresh, sign-in and sign-out.
-- `StuntLeaderboardPopup`: automatically shows two ranking tabs after a signed-in result. Reads wait for score submission, then show ten rows in one compact table: ranks 1–10 for a player in the top five, otherwise the top three plus seven nearby entries, filling from the available side at the edges. A divider appears only where ranks are skipped; boards with fewer than ten entries use empty slots. The player is highlighted and duplicate player IDs appear once. Next Round advances the match, Play Again restarts after round three, and Main Menu returns to stunt selection. The rankings popup has no manual refresh button; rankings load automatically after submission. Global Rankings reopens the popup from the normal result controls.
-- `StuntBowling`: captures identity at round start. Three-round totals qualify only if all rounds began with the same signed-in account. Duplicate result callbacks do not submit twice.
+- `StuntOnline`: persistent guest names, guest/linked submissions, identity eligibility, public-name validation, and board IDs.
+- `StuntUgsBackend`: official SDK integration, automatic cached guest/linked sessions, random UGS names, guest-to-account linking, existing-account switching, browser sign-in and serialized service operations.
+- `StuntMenuOnline`: a top-right Account button replaces the old round-count badge. Its popup shows name and guest/linked status, guest sign-in, linked-account public-name editing, and sign-out. Startup initializes a guest session without forcing a login popup.
+- `StuntLeaderboardPopup`: automatically shows two ranking tabs after a guest or linked-account result. Reads wait for score submission, then show ten rows in one compact table: ranks 1–10 for a player in the top five, otherwise the top three plus seven nearby entries, filling from the available side at the edges. A divider appears only where ranks are skipped; boards with fewer than ten entries use empty slots. The player is highlighted and duplicate player IDs appear once. Next Round advances the match, Play Again restarts after round three, and Main Menu returns to stunt selection. The rankings popup has no manual refresh button; rankings load automatically after submission. Global Rankings reopens the popup from the normal result controls.
+- `StuntBowling`: captures identity at round start. Three-round totals qualify only when all rounds belong to the same UGS player ID. Linking a guest to a new account keeps that ID and remains eligible; switching to another account excludes the mixed match. Initial guest setup may finish during round one without losing eligibility. Duplicate result callbacks do not submit twice.
 
-`Assets/Resources/StuntOnlineSettings.asset` is disabled by default. No online requests, fabricated scores, API keys or dashboard resources are included in this unconfigured state. Local records continue to work. Guest records are never queued for later upload. A failed submission leaves the local record intact; this first version does not queue retries.
+`Assets/Resources/StuntOnlineSettings.asset` is disabled by default. No online requests, fabricated scores, API keys or dashboard resources are included in this unconfigured state. Local records continue to work. Connected guest rounds are submitted automatically. Offline local records are never uploaded retroactively. A failed submission leaves the local record intact; this first version does not queue retries.
 
 ## Connect UGS later
 
@@ -33,11 +33,19 @@ The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deploym
 High/Long Jump use distance/height as their single-result board. The extra global round-score board previously considered for those stunts is no longer submitted or shown. Local record fields remain compatible.
 
 4. Set the matching environment and enable `enabledForPlayers` on the settings asset only after configuration is ready.
-5. Validate on an Android device: browser success, browser cancellation/return, offline fallback, guest reads, cached account restoration, sign-out, each board's ordering, and signed-in score submission. Test that a guest round cannot enter the match leaderboard after later sign-in.
+5. Validate on an Android device: automatic guest session/name restoration, guest score submission, browser sign-in/link/cancellation/return, offline fallback, linked-account restoration, public-name editing, sign-out to guest, each board's ordering, and mixed-identity match exclusion.
+
+## Guest and account identity
+
+A guest receives a cached anonymous UGS player ID and a generated public name. The unconfigured/offline UI has a persistent local generated guest name. Signing into a new Unity Player Account uses `LinkWithUnityAsync` to preserve the guest's ID and rankings. The Account popup lets a linked player replace the generated name with their chosen public name; email addresses are never used as public names.
+
+If the chosen Unity account already owns a different UGS player, sign-in switches to that existing account. The original guest credentials and records are retained on the guest profile, and the UI explicitly reports that those records are separate. This version does **not** merge two existing UGS player IDs. A secure server-side best-record merge and guest-entry cleanup remains required before promising that transfer; do not use force-link to overwrite an existing account.
+
+Signing out clears only the linked profile's active/cached credentials and creates or restores an anonymous guest profile. An anonymous-only profile's credentials are never cleared. Guest identities are not recoverable across reinstalls/devices until linked to an account.
 
 ## Before making competitive rankings live
 
-This task adds client code and UI; no cloud resources were deployed. `StuntUgsBackend.SubmitAsync` currently calls the Leaderboards SDK directly. Its account-only check prevents accidental guest submissions through this game, but is not server-side enforcement or score verification. Before enabling public competitive submissions, route this method through trusted server logic which checks linked identity and validates score eligibility, then deny direct player score writes. Local save files must not be used as proof of competitive scores.
+This task adds client code and UI; no cloud resources were deployed. `StuntUgsBackend.SubmitAsync` currently calls the Leaderboards SDK directly. Its identity checks keep rounds associated with the correct guest or linked player, but are not server-side score verification. Before enabling public competitive submissions, route this method through trusted server logic which accepts authenticated guest/linked identities and validates score eligibility, then deny direct player score writes. Local save files must not be used as proof of competitive scores.
 
 Complete the UGS notification/account-management requirements for the enabled services before launch. Player Accounts provides its account-management flow; service data deletion needs to cover leaderboard data too.
 
@@ -45,7 +53,7 @@ Complete the UGS notification/account-management requirements for the enabled se
 
 `AgentScripts/CheckPersonalLeaderboard.cs` checks ranks #1–#7/#500/#799/#800, overlap removal, two tabs, submission-before-read, lower-score replacement, offline retry and imported board settings. Its preview uses Editor-only fixture data.
 
-`AgentScripts/CheckStuntOnline.cs` checks guest access, account gating, cancellation, sign-out, account changes, invalid values, no retroactive uploads, real round carry and duplicate results. Menu checks cover the startup prompt, decline, unavailable state, guest navigation and the six visible stunts. Its `Preview` method uses test data only in the Editor; those fixtures are outside Assets and are not included in builds.
+`AgentScripts/CheckStuntOnline.cs` checks guest submissions, identity/name persistence, linking, public-name validation, cancellation, logout to guest, existing-account switching, invalid scores, no retroactive uploads, real round carry, late initialization and duplicate results. Menu checks cover automatic guest startup, the top-right Account button, guest/linked popup states, saving a public name, sign-out and return navigation. Its `Preview` method uses test data only in the Editor; those fixtures are outside Assets and are not included in builds.
 
 ## Official references consulted
 
@@ -57,3 +65,6 @@ Complete the UGS notification/account-management requirements for the enabled se
 - [Add a score](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/add-new-score)
 
 - [Player-centered score ranges](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/get-range-score-player-centered)
+
+- [Authentication approaches and anonymous linking](https://docs.unity.com/en-us/authentication/approaches-to-authentication)
+- [Player-name management](https://docs.unity.com/en-us/authentication/player-name-management)

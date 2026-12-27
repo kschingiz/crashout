@@ -11,18 +11,21 @@ using UnityEngine;
 
 public sealed class StuntUgsBackend : IStuntOnlineBackend
 {
+    const string GuestProfile = "crashout-guest", AccountProfile = "crashout-account", ProfileKey = "Crashout.UgsProfile";
     readonly string environment;
     readonly SemaphoreSlim gate = new(1, 1);
     bool initialized;
     public StuntUgsBackend(string environment) => this.environment = environment;
-    public string AccountId => initialized && AuthenticationService.Instance.IsAuthorized &&
-        !string.IsNullOrEmpty(AuthenticationService.Instance.PlayerInfo?.GetUnityId()) ? AuthenticationService.Instance.PlayerId : null;
-    public string PlayerName => AuthenticationService.Instance.PlayerName ?? "PLAYER";
+    public string PlayerId => initialized && AuthenticationService.Instance.IsAuthorized ? AuthenticationService.Instance.PlayerId : null;
+    public bool IsLinked => PlayerId != null && !string.IsNullOrEmpty(AuthenticationService.Instance.PlayerInfo?.GetUnityId());
+    public string PlayerName => initialized ? AuthenticationService.Instance.PlayerName ?? StuntOnline.GuestName : StuntOnline.GuestName;
     async Task InitializeAsync()
     {
         if (initialized) return;
         await UnityServices.InitializeAsync(new InitializationOptions().SetEnvironmentName(environment));
         initialized = true;
+        string legacy = PlayerPrefs.GetInt("Crashout.OnlineConsent", 0) == 1 ? AccountProfile : GuestProfile;
+        Profile(PlayerPrefs.GetString(ProfileKey, legacy));
         Debug.Log("[Online] Unity services initialized.");
     }
     void Profile(string name)
@@ -32,16 +35,27 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         if (auth.IsSignedIn) auth.SignOut();
         auth.SwitchProfile(name);
     }
+    async Task EnsureSessionAsync()
+    {
+        await InitializeAsync();
+        var auth = AuthenticationService.Instance;
+        if (auth.Profile == AccountProfile && !auth.SessionTokenExists && !auth.IsSignedIn)
+        {
+            Profile(GuestProfile); PlayerPrefs.SetString(ProfileKey, GuestProfile); PlayerPrefs.Save();
+        }
+        if (!auth.IsAuthorized)
+        {
+            if (auth.IsSignedIn) auth.SignOut();
+            // Cached credentials preserve the same guest or linked identity across launches.
+            await auth.SignInAnonymouslyAsync();
+            Debug.Log("[Online] Player session authenticated.");
+        }
+        if (string.IsNullOrEmpty(auth.PlayerName)) await auth.GetPlayerNameAsync();
+    }
     public async Task RestoreAsync()
     {
         await gate.WaitAsync();
-        try
-        {
-            await InitializeAsync(); Profile("crashout-account");
-            var auth = AuthenticationService.Instance;
-            if (!auth.IsSignedIn && auth.SessionTokenExists) await auth.SignInAnonymouslyAsync();
-            if (AccountId != null) await auth.GetPlayerNameAsync();
-        }
+        try { await EnsureSessionAsync(); }
         finally { gate.Release(); }
     }
     public async Task SignInAsync(CancellationToken cancel)
@@ -49,7 +63,8 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync(cancel);
         try
         {
-            await InitializeAsync(); Profile("crashout-account");
+            await EnsureSessionAsync();
+            if (IsLinked) return;
             var accounts = PlayerAccountService.Instance;
             if (!accounts.IsSignedIn)
             {
@@ -66,13 +81,25 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
             }
             cancel.ThrowIfCancellationRequested();
             var auth = AuthenticationService.Instance;
-            if (auth.IsSignedIn) auth.SignOut();
-            await auth.SignInWithUnityAsync(accounts.AccessToken);
+            string guestProfile = auth.Profile;
+            try
+            {
+                // Linking, rather than creating a different player, preserves this guest's rankings.
+                await auth.LinkWithUnityAsync(accounts.AccessToken);
+            }
+            catch (AuthenticationException error) when (error.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
+            {
+                // Keep the guest's cached credentials. Existing accounts retain their own records.
+                auth.SignOut(); Profile(AccountProfile);
+                try { await auth.SignInWithUnityAsync(accounts.AccessToken); }
+                catch { Profile(guestProfile); await EnsureSessionAsync(); throw; }
+            }
+            PlayerPrefs.SetString(ProfileKey, auth.Profile); PlayerPrefs.Save();
+            await auth.GetPlayerInfoAsync();
             await auth.GetPlayerNameAsync();
         }
         catch (OperationCanceledException)
         {
-            // Invalidate a pending browser callback when the player chooses guest mode.
             if (initialized) PlayerAccountService.Instance.SignOut();
             throw;
         }
@@ -83,9 +110,24 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
-            if (!initialized) return;
-            if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut();
+            await EnsureSessionAsync();
+            // Clear only linked credentials: an anonymous-only identity must remain recoverable locally.
+            if (IsLinked) AuthenticationService.Instance.SignOut(true);
             PlayerAccountService.Instance.SignOut();
+            Profile(GuestProfile);
+            PlayerPrefs.SetString(ProfileKey, GuestProfile); PlayerPrefs.Save();
+            await EnsureSessionAsync();
+        }
+        finally { gate.Release(); }
+    }
+    public async Task RenameAsync(string name)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            await EnsureSessionAsync();
+            if (!IsLinked) throw new InvalidOperationException("A linked account is required to change its name.");
+            await AuthenticationService.Instance.UpdatePlayerNameAsync(name);
         }
         finally { gate.Release(); }
     }
@@ -94,9 +136,7 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
-            await InitializeAsync();
-            if (AccountId == null) Profile("crashout-guest");
-            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            await EnsureSessionAsync();
             var response = await LeaderboardsService.Instance.GetScoresAsync(board, new GetScoresOptions { Offset = offset, Limit = limit });
             var page = new StuntLeaderboardPage { total = response.Total };
             foreach (var entry in response.Results)
@@ -110,7 +150,7 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
-            if (AccountId == null || AccountId != playerId) throw new OperationCanceledException();
+            if (PlayerId == null || PlayerId != playerId) throw new OperationCanceledException();
             var page = new StuntLeaderboardPage();
             try
             {
@@ -128,8 +168,7 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
-            // Re-check identity after queued reads/sign-out, before making a write.
-            if (AccountId == null || AccountId != playerId) return;
+            if (PlayerId == null || PlayerId != playerId) return;
             await LeaderboardsService.Instance.AddPlayerScoreAsync(board, score);
         }
         finally { gate.Release(); }

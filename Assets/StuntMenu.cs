@@ -70,7 +70,7 @@ public sealed partial class StuntMenu : MonoBehaviour
         backgroundCamera.cullingMask = 0;
         StuntMusic.Play(.18f);
         Show(setup ? Page.Driver : Page.Stunt);
-        OfferStartupSignIn();
+        InitializeOnline();
     }
 
     Sprite Artwork(string key)
@@ -135,11 +135,7 @@ public sealed partial class StuntMenu : MonoBehaviour
         Plate("HazardStripe", 131, 1057, 188, 27);
         Plate("CrashoutLogo", 85, 44, 80, 80);
         Plate("Wordmark", 293, 49, 320, 78);
-        if (next != Page.Driver)
-        {
-            Plate("DarkTab", 1745, 100, 258, 65);
-            Label($"{StuntBowling.RoundsPerMatch} ROUNDS", 1745, 100, 230, 58, 43);
-        }
+        OnlineButton("ACCOUNT", 1745, 100, 258, () => OpenSignIn(page));
         string noun = next == Page.Driver ? "DRIVER" : next == Page.Car ? "CAR" : "STUNT";
         Plate("DarkTab", 960, 132, 920, 112);
         Label("CHOOSE YOUR " + noun, 960, 128, 880, 109, 89);
@@ -185,7 +181,6 @@ public sealed partial class StuntMenu : MonoBehaviour
         {
             DrawLoadout();
             OnlineButton("LEADERBOARD", 300, 234, 410, () => OpenLeaderboard());
-            OnlineButton(StuntOnline.Shared.CanSubmit ? "ACCOUNT" : "SIGN IN", 1640, 234, 350, () => OpenSignIn(Page.Stunt));
             var musicCredit = Plate(null, 1530, 1058, 690, 38);
             musicCredit.color = Color.clear;
             Click(musicCredit, () => Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"));

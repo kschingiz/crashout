@@ -12,68 +12,94 @@ public static class CheckStuntOnline
     sealed class Backend : IStuntOnlineBackend
     {
         public string id;
-        public string AccountId => id;
-        public string PlayerName => "TEST PLAYER";
-        public int reads, writes;
-        public int matches;
-        public bool waitForCancel, fail;
-        public Task RestoreAsync() => Task.CompletedTask;
-        public async Task SignInAsync(CancellationToken cancel) { if(waitForCancel)await Task.Delay(-1,cancel);id="account-one"; }
-        public Task SignOutAsync() { id=null;return Task.CompletedTask; }
+        public string PlayerId => id;
+        public bool IsLinked { get; private set; }
+        public string PlayerName { get; private set; } = "Guest-TestFox";
+        public int reads, writes, matches;
+        public bool waitForCancel, fail, existingAccount, failAfterLink;
+        int guests;
+        public Task RestoreAsync() { if(fail)throw new Exception("Offline fixture");id??="guest-"+(++guests);return Task.CompletedTask; }
+        public async Task SignInAsync(CancellationToken cancel)
+        {
+            if(waitForCancel)await Task.Delay(-1,cancel);
+            await RestoreAsync();if(existingAccount)id="existing-account";IsLinked=true;
+            if(failAfterLink)throw new Exception("Profile details unavailable after successful link");
+        }
+        public Task SignOutAsync(){IsLinked=false;id="guest-"+(++guests);PlayerName="Guest-TestFox";return Task.CompletedTask;}
+        public Task RenameAsync(string name){PlayerName=name+"#12345";return Task.CompletedTask;}
         public Task<StuntLeaderboardPage> ReadAsync(string board,int offset,int limit)
         {
-            if(fail)throw new Exception("Offline fixture");
-            reads++;var page=new StuntLeaderboardPage{total=20};
-            for(int i=offset;i<Math.Min(offset+limit,20);i++)page.rows.Add(new StuntLeaderboardRow{rank=i+1,playerId="other",name=i==0?"<size=999>DISPLAY NAME</size>":"Player "+(i+1),score=1000-i*10});
+            if(fail)throw new Exception("Offline fixture");reads++;
+            var page=new StuntLeaderboardPage{total=20};
+            for(int i=offset;i<Math.Min(offset+limit,20);i++)page.rows.Add(new StuntLeaderboardRow{rank=i+1,playerId="other-"+i,name=i==0?"<size=999>DISPLAY NAME</size>":"Player "+(i+1),score=1000-i*10});
             return Task.FromResult(page);
         }
-        public Task<StuntLeaderboardPage> ReadAroundAsync(string board,int neighbours,string playerId) => ReadAsync(board,0,11);
-        public Task SubmitAsync(string board,double score,string player) { if(fail)throw new Exception("Offline fixture");if(player==id){writes++;if(board.EndsWith("_match"))matches++;}return Task.CompletedTask; }
+        public Task<StuntLeaderboardPage> ReadAroundAsync(string board,int neighbours,string player)=>ReadAsync(board,0,neighbours*2+1);
+        public Task SubmitAsync(string board,double score,string player)
+        {if(fail)throw new Exception("Offline fixture");if(player==id){writes++;if(board.EndsWith("_match"))matches++;}return Task.CompletedTask;}
     }
     static void Check(bool value,string message){if(!value)throw new Exception(message);}
+    static void RestoreConsent(int previous)
+    {if(previous<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",previous);PlayerPrefs.Save();}
     public static async Task<string> Main()
     {
         int consent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);
         try
         {
-            var fake=new Backend();var online=new StuntOnline(true,fake);
-            Check((await online.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)).rows.Count==8&&fake.reads==1,"Guests cannot browse");
-            fake.fail=true;Check(await online.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!string.IsNullOrEmpty(online.Message),"Offline reads did not explain failure");fake.fail=false;
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,null,null);Check(fake.writes==0,"Guest score uploaded");
-            Check(await online.SignInAsync()&&online.CanSubmit,"Account sign-in failed");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,online.PlayerId);Check(fake.writes==2,"Jump and match not submitted");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,null);Check(fake.writes==3,"Guest rounds entered a full-match board");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==3,"Pre-login score uploaded retroactively");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==3,"Invalid score uploaded");
-            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==3&&online.Message.Contains("local record"),"Failed upload did not preserve local-only fallback");fake.fail=false;
-            fake.id="account-two";await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,"account-one","account-one");Check(fake.writes==3,"Score crossed accounts");
-            await online.SignOutAsync();Check(!online.CanSubmit,"Sign-out still allows submission");
-            fake.waitForCancel=true;var login=online.SignInAsync();online.CancelSignIn();Check(!await login&&!online.CanSubmit,"Canceled sign-in granted global submission");
-            var disabled=new StuntOnline(false,null);Check(await disabled.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!await disabled.SignInAsync(),"Unconfigured services fabricated availability");
-            bool rejected=false;try{StuntOnline.BoardId(StuntMenu.Stunt.FreeFall,StuntLeaderboardMetric.Round);}catch(ArgumentOutOfRangeException){rejected=true;}Check(rejected,"Hidden prototype has a release leaderboard");
-            return "PASS: guest reads, auth-only submissions, separate records, no retroactive uploads, match eligibility, invalid scores, account changes, cancellation, sign-out, unconfigured state";
+            var fake=new Backend();var online=new StuntOnline(true,fake);await online.RestoreAsync();
+            string guest=online.PlayerId,name=online.PlayerName;Check(online.CanSubmit&&!online.IsSignedIn,"Guest session cannot submit");
+            await online.RestoreAsync();Check(online.PlayerId==guest&&online.PlayerName==name,"Guest identity/name changed across restoration");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,guest,guest);Check(fake.writes==2,"Guest jump and match were not submitted");
+            Check((await online.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)).rows.Count==8,"Guest browsing failed");
+            int version=online.IdentityVersion;Check(await online.SignInAsync()&&online.IsSignedIn&&online.PlayerId==guest&&online.IdentityVersion==version,"Linking replaced the guest identity");
+            Check(await online.RenameAsync("CrashChampion")&&online.PlayerName.StartsWith("CrashChampion")&&online.PlayerId==guest,"Renaming changed player identity");
+            Check(!await online.RenameAsync("bad name")&&!await online.RenameAsync("<b>name</b>"),"Invalid public name accepted");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,guest,null);Check(fake.writes==3,"Ineligible match was submitted");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==3,"Offline records uploaded retroactively");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,guest,guest);Check(fake.writes==3,"Invalid score uploaded");
+            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3&&online.Message.Contains("local record"),"Failed upload did not retain local fallback");fake.fail=false;
+            await online.SignOutAsync();Check(!online.IsSignedIn&&online.CanSubmit&&online.PlayerId!=guest&&online.IdentityVersion>version,"Sign-out did not switch to a guest");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3,"Score crossed identities");
+            fake.waitForCancel=true;var login=online.SignInAsync();online.CancelSignIn();Check(!await login&&!online.IsSignedIn&&online.CanSubmit,"Canceled login disabled guest submissions");fake.waitForCancel=false;
+            fake.existingAccount=true;fake.failAfterLink=true;Check(await online.SignInAsync()&&online.PlayerId=="existing-account"&&online.Message.Contains("guest profile"),"Existing account switch hid separate guest records");
+            var disabled=new StuntOnline(false,null);Check(await disabled.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!await disabled.SignInAsync()&&!disabled.CanSubmit,"Unconfigured services fabricated availability");
+            Check(disabled.PlayerName==new StuntOnline(false,null).PlayerName,"Offline guest name isn't persistent");
+            return "PASS: guest submissions, stable identity/name, linked identity preserved, public rename, logout to guest, cancellation, offline fallback, identity gates and existing-account notice";
         }
-        finally{if(consent<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",consent);PlayerPrefs.Save();}
+        finally{RestoreConsent(consent);}
     }
     public static async Task<string> Menu()
     {
         var field=typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=field.GetValue(null);
+        int consent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);
+        int driver=PlayerPrefs.GetInt(StuntLoadout.DriverKey,-1),car=PlayerPrefs.GetInt(StuntLoadout.CarKey,-1);
+        PlayerPrefs.SetInt(StuntLoadout.DriverKey,0);PlayerPrefs.SetInt(StuntLoadout.CarKey,0);
         try
         {
-            field.SetValue(null,new StuntOnline(false,null));
-            var load=SceneManager.LoadSceneAsync("MainMenu");while(!load.isDone)await Task.Delay(20);await Task.Delay(150);
+            var backend=new Backend();var online=new StuntOnline(true,backend);field.SetValue(null,online);
+            var load=SceneManager.LoadSceneAsync("MainMenu");while(!load.isDone)await Task.Delay(20);await Task.Delay(200);
             Button Button(string name)=>UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b=>b.name==name);
-            Check(Button("CONTINUE AS GUEST")!=null,"Startup sign-in choice missing");Button("CONTINUE AS GUEST").onClick.Invoke();await Task.Delay(50);
-            Check(GameObject.Find("Stunt cards").transform.childCount==6,"Prototype is not hidden");
-            Button("LEADERBOARD").onClick.Invoke();await Task.Delay(50);
-            Check(Button("SIGN IN")!=null&&Button("REFRESH")!=null,"Guest leaderboard is blocked by auth");
-            Check(UnityEngine.Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Any(t=>t.text.Contains("not available yet")),"Unconfigured state missing");
-            Button("SIGN IN").onClick.Invoke();await Task.Delay(20);Button("CONTINUE AS GUEST").onClick.Invoke();await Task.Delay(20);
-            Check(Button("REFRESH")!=null,"Cancel did not return to leaderboard");Button("< BACK").onClick.Invoke();await Task.Delay(20);
-            Check(GameObject.Find("Stunt cards")!=null,"Leaderboard back navigation failed");
-            return "PASS: startup auth prompt, decline, six visible stunts, guest leaderboard, honest unavailable state, sign-in return and back navigation";
+            Check(GameObject.Find("Stunt cards").transform.childCount==6,"Startup unexpectedly forced a login popup");
+            Check(!UnityEngine.Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Any(t=>t.text=="3 ROUNDS"),"Old round badge remains");
+            Check(((RectTransform)Button("ACCOUNT").transform).anchoredPosition.x>600,"Account button isn't in the top right");
+            Button("ACCOUNT").onClick.Invoke();await Task.Delay(20);Check(Button("SIGN IN")!=null,"Guest account popup lacks sign-in");
+            Check(UnityEngine.Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Any(t=>t.text==online.PlayerName),"Account popup omits guest name");
+            Button("BACK").onClick.Invoke();await Task.Delay(20);Check(GameObject.Find("Stunt cards")!=null,"Account popup did not return to the picker");
+            await online.SignInAsync();Button("ACCOUNT").onClick.Invoke();await Task.Delay(20);
+            Check(Button("SIGN OUT")!=null&&Button("SAVE NAME")!=null&&UnityEngine.Object.FindAnyObjectByType<TMPro.TMP_InputField>()!=null,"Linked account details or name editor missing");
+            UnityEngine.Object.FindAnyObjectByType<TMPro.TMP_InputField>().text="MenuChampion";Button("SAVE NAME").onClick.Invoke();await Task.Delay(30);Check(online.PlayerName.StartsWith("MenuChampion"),"Name editor did not save");
+            Button("SIGN OUT").onClick.Invoke();await Task.Delay(30);Check(Button("SIGN IN")!=null&&online.CanSubmit,"Signing out did not restore guest account UI");
+            Button("BACK").onClick.Invoke();await Task.Delay(20);Button("LEADERBOARD").onClick.Invoke();await Task.Delay(50);Button("ACCOUNT").onClick.Invoke();await Task.Delay(20);Button("BACK").onClick.Invoke();await Task.Delay(20);
+            Check(Button("REFRESH")!=null,"Account popup didn't return to leaderboard");
+            return "PASS: no mandatory login, top-right Account replaces rounds, guest name/sign-in, linked profile/name editor, logout to guest, picker and leaderboard return paths";
         }
-        finally{field.SetValue(null,previous);}
+        finally
+        {
+            field.SetValue(null,previous);RestoreConsent(consent);
+            if(driver<0)PlayerPrefs.DeleteKey(StuntLoadout.DriverKey);else PlayerPrefs.SetInt(StuntLoadout.DriverKey,driver);
+            if(car<0)PlayerPrefs.DeleteKey(StuntLoadout.CarKey);else PlayerPrefs.SetInt(StuntLoadout.CarKey,car);
+            PlayerPrefs.Save();
+        }
     }
     public static async Task<string> Rounds()
     {
@@ -86,43 +112,46 @@ public static class CheckStuntOnline
         {
             var backend=new Backend();var online=new StuntOnline(true,backend){PromptHandled=true};onlineField.SetValue(null,online);
             recordsField.SetValue(null,new StuntRecords(System.IO.Path.Combine(folder,"records.json")));
-            await online.SignInAsync();
-            for(int scenario=0;scenario<2;scenario++)
+            await online.RestoreAsync();
+            for(int scenario=0;scenario<4;scenario++)
             {
-                if(scenario==1)await online.SignOutAsync();
+                if(scenario>0)await online.SignOutAsync();
+                if(scenario==3)backend.id=null;
+                int before=backend.writes,matches=backend.matches;
                 var load=SceneManager.LoadSceneAsync("Football");while(!load.isDone)await Task.Delay(20);await Task.Delay(120);
                 for(int round=1;round<=3;round++)
                 {
+                    if(scenario==3&&round==1)await online.RestoreAsync();
                     var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);
                     var phase=type.GetField("phase",F);phase.SetValue(game,Enum.Parse(phase.FieldType,"Flying"));
                     var football=(FootballCourse)type.GetField("football",F).GetValue(game);typeof(FootballCourse).GetProperty("Points").SetValue(football,100);
                     type.GetMethod("FinishShot",F).Invoke(game,null);
-                    Check((type.GetField("resultLeaderboard",F).GetValue(game)!=null)==(scenario==0||round>1),"Automatic result popup eligibility incorrect");
+                    Check(type.GetField("resultLeaderboard",F).GetValue(game)!=null,"Guest/signed-in result popup missing");
                     int count=backend.writes;type.GetMethod("FinishShot",F).Invoke(game,null);Check(backend.writes==count,"Duplicate FinishShot uploaded twice");
                     if(round<3)
                     {
-                        if(scenario==1&&round==1)await online.SignInAsync();
-                        type.GetMethod("AdvanceRound",F).Invoke(game,null);await Task.Delay(160);
+                        if(round==1&&(scenario==1||scenario==2)){backend.existingAccount=scenario==2;await online.SignInAsync();}
+                        type.GetMethod("HandleRankingChoice",F).Invoke(game,new object[]{BowlingHud.RankingChoice.Play});await Task.Delay(160);
                     }
                 }
-                Check(backend.writes==(scenario==0?4:6)&&backend.matches==1,"Actual round carry submitted an ineligible match or lost a signed-in round");
+                Check(backend.writes-before==(scenario==2?3:4)&&backend.matches-matches==(scenario==2?0:1),"Guest/linked/account-switch/late-session match eligibility failed");
             }
             SceneManager.LoadScene("MainMenu");await Task.Delay(100);
-            return "PASS: real FinishShot submits signed-in rounds and eligible match once; guest first round excludes full match after sign-in; local records preserved";
+            return "PASS: guest rounds and match, linking preserves full match, account switch excludes mixed match, late initial session binds correctly, duplicate results don't resubmit";
         }
         finally
         {
-            onlineField.SetValue(null,previous);recordsField.SetValue(null,previousRecords);
-            if(consent<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",consent);PlayerPrefs.Save();
+            onlineField.SetValue(null,previous);recordsField.SetValue(null,previousRecords);RestoreConsent(consent);
             if(System.IO.Directory.Exists(folder))System.IO.Directory.Delete(folder,true);
         }
     }
-    public static async Task<string> Preview(bool populated=false)
+    public static async Task<string> Preview(bool signedIn=false)
     {
-        var field=typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
-        field.SetValue(null,populated?new StuntOnline(true,new Backend()){PromptHandled=true}:new StuntOnline(false,null));
+        var backend=new Backend();var online=new StuntOnline(true,backend){PromptHandled=true};await online.RestoreAsync();
+        int consent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);
+        if(signedIn)await online.SignInAsync();RestoreConsent(consent);
+        typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,online);
         var load=SceneManager.LoadSceneAsync("MainMenu");while(!load.isDone)await Task.Delay(20);await Task.Delay(100);
-        if(populated)UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b=>b.name=="LEADERBOARD").onClick.Invoke();
-        return populated?"Test data preview only, not live rankings":"Startup prompt preview";
+        return "Editor-only "+(signedIn?"linked":"guest")+" account preview";
     }
 }

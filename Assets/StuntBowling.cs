@@ -9,6 +9,7 @@ public sealed class StuntBowling : MonoBehaviour
     bool FreeFall => freeFall != null;
     Vector3[] freeFallSpin;
     string onlineRoundPlayer, onlineMatchPlayer;
+    int onlineIdentityVersion;
     StuntLeaderboardPopup resultLeaderboard;
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
@@ -149,6 +150,7 @@ public sealed class StuntBowling : MonoBehaviour
         drivingConstraints = carBody.constraints;
         carBody.constraints = RigidbodyConstraints.FreezeAll;
         pinsAtRoundStart = pins.Length;
+        onlineIdentityVersion = StuntOnline.Shared.IdentityVersion;
         onlineRoundPlayer = StuntOnline.Shared.PlayerId;
         onlineMatchPlayer = onlineRoundPlayer;
         if (nextRound is { } carry && carry.scene == gameObject.scene.buildIndex)
@@ -808,6 +810,12 @@ public sealed class StuntBowling : MonoBehaviour
         phase = Phase.Result;
         var changes = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
             Mathf.Round((totalScore - previousScore) * 10f) / 10f, MatchFinished ? totalScore : null);
+        // Initial guest setup can complete during the round, without changing who is playing.
+        if (onlineRoundPlayer == null && onlineIdentityVersion == StuntOnline.Shared.IdentityVersion)
+        {
+            onlineRoundPlayer = StuntOnline.Shared.PlayerId;
+            if (round == 1) onlineMatchPlayer = onlineRoundPlayer;
+        }
         var submission = StuntOnline.Shared.SubmitRoundAsync(RecordStunt, Mathf.Round((totalScore - previousScore) * 10f) / 10f,
             jumpMetres, MatchFinished ? totalScore : null, onlineRoundPlayer, onlineMatchPlayer);
         if (!FreeFall && onlineRoundPlayer != null && onlineRoundPlayer == StuntOnline.Shared.PlayerId)

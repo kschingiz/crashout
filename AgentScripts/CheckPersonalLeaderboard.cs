@@ -12,14 +12,16 @@ public static class CheckPersonalLeaderboard
 {
     sealed class Backend : IStuntOnlineBackend
     {
-        public string AccountId { get; private set; }
+        public string PlayerId { get; private set; }
+        public bool IsLinked { get; private set; }
         public string PlayerName => "TEST SKYDIVER";
         public int rank=500, total=800, reads;
         public bool fail, missing;
         public Dictionary<string,double> best=new();
         public Task RestoreAsync()=>Task.CompletedTask;
-        public Task SignInAsync(CancellationToken cancel){AccountId="me";return Task.CompletedTask;}
-        public Task SignOutAsync(){AccountId=null;return Task.CompletedTask;}
+        public Task SignInAsync(CancellationToken cancel){PlayerId="me";IsLinked=true;return Task.CompletedTask;}
+        public Task SignOutAsync(){PlayerId=null;IsLinked=false;return Task.CompletedTask;}
+        public Task RenameAsync(string name)=>Task.CompletedTask;
         public Task SubmitAsync(string board,double score,string player)
         {string key=board+":"+player;best[key]=Math.Max(best.TryGetValue(key,out var old)?old:0,score);return Task.CompletedTask;}
         StuntLeaderboardPage Page(int first,int last)

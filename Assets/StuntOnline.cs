@@ -18,11 +18,13 @@ public sealed class StuntLeaderboardPage
 }
 public interface IStuntOnlineBackend
 {
-    string AccountId { get; }
+    string PlayerId { get; }
+    bool IsLinked { get; }
     string PlayerName { get; }
     Task RestoreAsync();
     Task SignInAsync(CancellationToken cancel);
     Task SignOutAsync();
+    Task RenameAsync(string name);
     Task<StuntLeaderboardPage> ReadAsync(string board, int offset, int limit);
     Task SubmitAsync(string board, double score, string playerId);
     Task<StuntLeaderboardPage> ReadAroundAsync(string board, int neighbours, string playerId);
@@ -43,12 +45,23 @@ public sealed class StuntOnline
     }
     readonly bool available;
     readonly IStuntOnlineBackend backend;
-    bool consent;
     CancellationTokenSource login;
     public bool PromptHandled { get; set; }
-    public bool CanSubmit => available && consent && !string.IsNullOrEmpty(backend.AccountId);
-    public string PlayerId => CanSubmit ? backend.AccountId : null;
-    public string PlayerName => CanSubmit ? backend.PlayerName : "GUEST";
+    public int IdentityVersion { get; private set; }
+    public bool IsSignedIn => available && backend.IsLinked;
+    public bool CanSubmit => available && !SigningIn && !string.IsNullOrEmpty(backend.PlayerId);
+    public string PlayerId => available ? backend.PlayerId : null;
+    public string PlayerName => !string.IsNullOrEmpty(PlayerId) ? backend.PlayerName : GuestName;
+    public static string GuestName
+    {
+        get
+        {
+            const string key = "Crashout.GuestName";
+            string name = PlayerPrefs.GetString(key, "");
+            if (name.Length == 0) { name = "Guest-" + Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant(); PlayerPrefs.SetString(key, name); PlayerPrefs.Save(); }
+            return name;
+        }
+    }
     public bool SigningIn => login != null;
     public string Message { get; private set; }
     public StuntOnline(bool available, IStuntOnlineBackend backend)
@@ -58,34 +71,66 @@ public sealed class StuntOnline
     }
     public async Task RestoreAsync()
     {
-        if (!available || PlayerPrefs.GetInt(ConsentKey, 0) != 1) return;
-        try { await backend.RestoreAsync(); consent = !string.IsNullOrEmpty(backend.AccountId); }
+        if (!available) return;
+        try { await backend.RestoreAsync(); Message = ""; Debug.Log("[Online] Player session ready."); }
         catch { Message = "Couldn't reconnect. You can play offline or try signing in again."; }
     }
     public async Task<bool> SignInAsync()
     {
         if (!available || SigningIn) return false;
+        string previousPlayer = PlayerId;
         var attempt = login = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         Message = "Finish signing in in your browser, or continue as a guest.";
         try
         {
+            await backend.RestoreAsync();
+            previousPlayer = PlayerId;
             await backend.SignInAsync(attempt.Token);
-            attempt.Token.ThrowIfCancellationRequested();
-            consent = !string.IsNullOrEmpty(backend.AccountId);
-            if (consent) { PlayerPrefs.SetInt(ConsentKey, 1); PlayerPrefs.Save(); Message = "Signed in. New scores can appear globally."; Debug.Log("[Online] Account sign-in completed."); }
-            return CanSubmit;
+            return ConfirmSignIn(previousPlayer);
         }
-        catch (OperationCanceledException) { Message = "Playing as a guest. Records are saved only on this device."; return false; }
-        catch { Message = "Sign-in didn't finish. Try again or continue as a guest."; return false; }
-        finally { login = null; attempt.Dispose(); }
+        catch (OperationCanceledException)
+        {
+            if (IsSignedIn) return ConfirmSignIn(previousPlayer);
+            Message = "Playing as a guest. New scores can still appear globally."; return false;
+        }
+        catch
+        {
+            // Account linking may have succeeded before a profile-detail request failed.
+            if (IsSignedIn) return ConfirmSignIn(previousPlayer);
+            Message = "Sign-in didn't finish. Try again or continue as a guest."; return false;
+        }
+        finally { if (previousPlayer != PlayerId) IdentityVersion++; login = null; attempt.Dispose(); }
+    }
+    bool ConfirmSignIn(string previousPlayer)
+    {
+        if (!IsSignedIn) return false;
+        PlayerPrefs.SetInt(ConsentKey, 1); PlayerPrefs.Save();
+        Message = previousPlayer != null && previousPlayer != PlayerId ? "Signed in to your existing account. Earlier guest scores remain on the guest profile." : "Signed in. Your guest identity and records are now protected.";
+        Debug.Log("[Online] Account sign-in completed.");
+        return true;
     }
     public void CancelSignIn() { login?.Cancel(); PromptHandled = true; }
     public async Task SignOutAsync()
     {
-        consent = false;
+        string previous = PlayerId;
         PlayerPrefs.DeleteKey(ConsentKey); PlayerPrefs.Save();
-        if (available) await backend.SignOutAsync();
-        Message = "Signed out. New records will stay on this device.";
+        try
+        {
+            if (available) await backend.SignOutAsync();
+            Message = "Signed out. You can keep playing and submitting scores as a guest.";
+        }
+        catch { Message = "Signed out. Guest scoring will reconnect when you're online."; }
+        finally { if (previous != PlayerId) IdentityVersion++; }
+    }
+    public async Task<bool> RenameAsync(string name)
+    {
+        name = name?.Trim();
+        if (!IsSignedIn) { Message = "Sign in to change your public name."; return false; }
+        if (string.IsNullOrEmpty(name) || name.Length > 30) { Message = "Choose a name with 1–30 letters, numbers, _ or -."; return false; }
+        foreach (char letter in name)
+            if (!char.IsLetterOrDigit(letter) && letter != '_' && letter != '-') { Message = "Use letters, numbers, _ or - without spaces."; return false; }
+        try { await backend.RenameAsync(name); Message = "Public name updated."; return true; }
+        catch { Message = "Couldn't update your name. Try again."; return false; }
     }
     public static StuntLeaderboardMetric PrimaryMetric(StuntMenu.Stunt stunt) => HasMeasurement(stunt) ? StuntLeaderboardMetric.Measurement : StuntLeaderboardMetric.Round;
     public static bool HasMeasurement(StuntMenu.Stunt stunt) => stunt is StuntMenu.Stunt.HighJump or StuntMenu.Stunt.LongJump;
@@ -142,7 +187,7 @@ public sealed class StuntOnline
     }
     public async Task<bool> SubmitRoundAsync(StuntMenu.Stunt stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
     {
-        // Guest records never enter an upload queue, including records made before sign-in.
+        // Submit only rounds tied to this identity. Offline local records are never uploaded retroactively.
         if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntMenu.Stunt.FreeFall) return false;
         bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
         if (!Valid(score) || !Valid(measurement) || (match.HasValue && !Valid(match.Value))) return false;
