@@ -41,14 +41,15 @@ public sealed class StuntOnline
     {
         var settings = Resources.Load<StuntOnlineSettings>("StuntOnlineSettings");
         bool enabled = settings && settings.enabledForPlayers && !string.IsNullOrEmpty(Application.cloudProjectId);
-        return new StuntOnline(enabled, enabled ? new StuntUgsBackend(settings.environment) : null);
+        return new StuntOnline(enabled, enabled ? new StuntUgsBackend(settings.environment) : null, settings && settings.allowAccountSignIn);
     }
     readonly bool available;
     readonly IStuntOnlineBackend backend;
     CancellationTokenSource login;
     public bool PromptHandled { get; set; }
     public int IdentityVersion { get; private set; }
-    public bool IsSignedIn => available && backend.IsLinked;
+    public bool AccountFeaturesEnabled { get; }
+    public bool IsSignedIn => AccountFeaturesEnabled && available && backend.IsLinked;
     public bool CanSubmit => available && !SigningIn && !string.IsNullOrEmpty(backend.PlayerId);
     public string PlayerId => available ? backend.PlayerId : null;
     public string PlayerName => !string.IsNullOrEmpty(PlayerId) ? backend.PlayerName : GuestName;
@@ -64,20 +65,20 @@ public sealed class StuntOnline
     }
     public bool SigningIn => login != null;
     public string Message { get; private set; }
-    public StuntOnline(bool available, IStuntOnlineBackend backend)
+    public StuntOnline(bool available, IStuntOnlineBackend backend, bool accountFeaturesEnabled = true)
     {
-        this.available = available; this.backend = backend;
+        this.available = available; this.backend = backend; AccountFeaturesEnabled = accountFeaturesEnabled;
         Message = available ? "" : "Global leaderboards are not available yet. Your records stay on this device.";
     }
     public async Task RestoreAsync()
     {
         if (!available) return;
         try { await backend.RestoreAsync(); Message = ""; Debug.Log("[Online] Player session ready."); }
-        catch { Message = "Couldn't reconnect. You can play offline or try signing in again."; }
+        catch { Message = "Couldn't connect. You can keep playing offline."; }
     }
     public async Task<bool> SignInAsync()
     {
-        if (!available || SigningIn) return false;
+        if (!AccountFeaturesEnabled || !available || SigningIn) return false;
         string previousPlayer = PlayerId;
         var attempt = login = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         Message = "Finish signing in in your browser, or continue as a guest.";
@@ -112,6 +113,7 @@ public sealed class StuntOnline
     public void CancelSignIn() { login?.Cancel(); PromptHandled = true; }
     public async Task SignOutAsync()
     {
+        if (!AccountFeaturesEnabled) return;
         string previous = PlayerId;
         PlayerPrefs.DeleteKey(ConsentKey); PlayerPrefs.Save();
         try
@@ -124,6 +126,7 @@ public sealed class StuntOnline
     }
     public async Task<bool> RenameAsync(string name)
     {
+        if (!AccountFeaturesEnabled) return false;
         name = name?.Trim();
         if (!IsSignedIn) { Message = "Sign in to change your public name."; return false; }
         if (string.IsNullOrEmpty(name) || name.Length > 30) { Message = "Choose a name with 1–30 letters, numbers, _ or -."; return false; }

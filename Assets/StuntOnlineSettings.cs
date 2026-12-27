@@ -4,5 +4,6 @@ using UnityEngine;
 public sealed class StuntOnlineSettings : ScriptableObject
 {
     public bool enabledForPlayers;
+    public bool allowAccountSignIn;
     public string environment = "production";
 }

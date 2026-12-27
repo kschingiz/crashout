@@ -15,18 +15,19 @@ public static class CheckStuntOnline
         public string PlayerId => id;
         public bool IsLinked { get; private set; }
         public string PlayerName { get; private set; } = "Guest-TestFox";
-        public int reads, writes, matches;
+        public int reads, writes, matches, accountCalls;
         public bool waitForCancel, fail, existingAccount, failAfterLink;
         int guests;
         public Task RestoreAsync() { if(fail)throw new Exception("Offline fixture");id??="guest-"+(++guests);return Task.CompletedTask; }
         public async Task SignInAsync(CancellationToken cancel)
         {
+            accountCalls++;
             if(waitForCancel)await Task.Delay(-1,cancel);
             await RestoreAsync();if(existingAccount)id="existing-account";IsLinked=true;
             if(failAfterLink)throw new Exception("Profile details unavailable after successful link");
         }
-        public Task SignOutAsync(){IsLinked=false;id="guest-"+(++guests);PlayerName="Guest-TestFox";return Task.CompletedTask;}
-        public Task RenameAsync(string name){PlayerName=name+"#12345";return Task.CompletedTask;}
+        public Task SignOutAsync(){accountCalls++;IsLinked=false;id="guest-"+(++guests);PlayerName="Guest-TestFox";return Task.CompletedTask;}
+        public Task RenameAsync(string name){accountCalls++;PlayerName=name+"#12345";return Task.CompletedTask;}
         public Task<StuntLeaderboardPage> ReadAsync(string board,int offset,int limit)
         {
             if(fail)throw new Exception("Offline fixture");reads++;
@@ -67,6 +68,37 @@ public static class CheckStuntOnline
             return "PASS: guest submissions, stable identity/name, linked identity preserved, public rename, logout to guest, cancellation, offline fallback, identity gates and existing-account notice";
         }
         finally{RestoreConsent(consent);}
+    }
+    public static async Task<string> GuestOnly()
+    {
+        var field=typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=field.GetValue(null);
+        try
+        {
+            var settings=UnityEngine.Resources.Load<StuntOnlineSettings>("StuntOnlineSettings");
+            Check(settings&&!settings.allowAccountSignIn,"Release asset enables deferred sign-in");
+            var backend=new Backend();
+            var online=new StuntOnline(true,backend,false){PromptHandled=true};await online.RestoreAsync();
+            string id=online.PlayerId;Check(online.CanSubmit&&!online.IsSignedIn,"Guest-only release cannot submit");
+            Check(!await online.SignInAsync()&&!await online.RenameAsync("Champion"),"Deferred account actions succeeded");
+            await online.SignOutAsync();Check(backend.accountCalls==0&&online.PlayerId==id,"Blocked account actions changed guest identity");
+            Check(await online.SubmitRoundAsync(StuntMenu.Stunt.Football,100,0,null,id,id)&&backend.writes==1,"Guest-only submission blocked");
+            for(int cachedLinked=0;cachedLinked<2;cachedLinked++)
+            {
+                if(cachedLinked==1)await backend.SignInAsync(CancellationToken.None);
+                field.SetValue(null,online);
+                var load=SceneManager.LoadSceneAsync("MainMenu");while(!load.isDone)await Task.Delay(20);await Task.Delay(100);
+                Button Button(string name)=>UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b=>b.name==name);
+                Button("ACCOUNT").onClick.Invoke();await Task.Delay(20);
+                string[] forbidden={"SIGN IN","SIGN OUT","SAVE NAME","CANCEL SIGN-IN"};
+                Check(!UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b=>forbidden.Contains(b.name)),"Release popup exposes deferred account controls");
+                Check(UnityEngine.Object.FindAnyObjectByType<TMPro.TMP_InputField>()==null,"Release popup exposes name editor");
+                Check(UnityEngine.Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Any(t=>t.text==online.PlayerName),"Guest info missing");
+                Check(online.PlayerId==id&&!online.IsSignedIn,"Release discarded or exposed cached identity");
+                Button("BACK").onClick.Invoke();await Task.Delay(20);Check(Button("ACCOUNT")!=null,"Guest popup back navigation failed");
+            }
+            return "PASS: release flag off, account APIs blocked, guest identity/submission retained, info-only popup, no name editor/login/logout, cached identities preserved";
+        }
+        finally{field.SetValue(null,previous);}
     }
     public static async Task<string> Menu()
     {
@@ -145,9 +177,9 @@ public static class CheckStuntOnline
             if(System.IO.Directory.Exists(folder))System.IO.Directory.Delete(folder,true);
         }
     }
-    public static async Task<string> Preview(bool signedIn=false)
+    public static async Task<string> Preview(bool signedIn=false,bool guestOnly=false)
     {
-        var backend=new Backend();var online=new StuntOnline(true,backend){PromptHandled=true};await online.RestoreAsync();
+        var backend=new Backend();var online=new StuntOnline(true,backend,!guestOnly){PromptHandled=true};await online.RestoreAsync();
         int consent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);
         if(signedIn)await online.SignInAsync();RestoreConsent(consent);
         typeof(StuntOnline).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,online);

@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: StuntOnlineSettings
   m_EditorClassIdentifier: Assembly-CSharp::StuntOnlineSettings
   enabledForPlayers: 0
+  allowAccountSignIn: 0
   environment: production

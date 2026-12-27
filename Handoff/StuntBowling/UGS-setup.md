@@ -2,6 +2,12 @@
 
 The release menu contains six stunts. Free Fall remains in source as a deferred prototype, but is absent from the menu, Android/Web build scripts, and release build scenes.
 
+## Guest-only release
+
+`allowAccountSignIn` is disabled on `Assets/Resources/StuntOnlineSettings.asset`. This release automatically creates/restores guest sessions, generates persistent names and submits guest scores when UGS is connected. The Account button shows guest information only; sign-in, sign-out and name editing are hidden and their service methods are disabled. No external provider setup is needed for this release.
+
+Cached player identities are preserved rather than deleted or unlinked. The account-linking implementation stays in source for a later release; enable its feature flag only after provider configuration and device testing. Guest accounts have no cross-device/reinstall recovery.
+
 ## Included code
 
 - Authentication 3.9.1, Leaderboards 2.4.1 and their Core dependency, installed with Unity Package Manager.
@@ -16,7 +22,7 @@ The release menu contains six stunts. Free Fall remains in source as a deferred 
 ## Connect UGS later
 
 1. Link the project in Unity Project Settings > Services. Choose the target Unity cloud project and environment.
-2. Enable Authentication and configure Unity Player Accounts in the Dashboard. Complete the Player Accounts client configuration in the Editor, including Android application redirects/deep links for this package ID and the supported platforms. The sign-in flow opens the system browser; do not embed service-account keys or secrets in the game.
+2. Enable Authentication for guest sessions. For this release, skip external identity providers. For the later sign-in release, configure Unity Player Accounts in the Dashboard. Complete the Player Accounts client configuration in the Editor, including Android application redirects/deep links for this package ID and the supported platforms. The sign-in flow opens the system browser; do not embed service-account keys or secrets in the game.
 3. Create the following all-time leaderboards in that environment. Use descending order and **keep the best/highest score**, rather than summing submissions. Disable buckets so a guest can read without first submitting a score. Do not enable automatic resets for these all-time records.
 
 The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deployment Window. They all import with descending order, `keepBest`, no buckets, and no resets. Deploy these resources to the selected environment after linking the project; they have not been deployed yet. UGS stores one entry per player ID per board, and `keepBest` prevents a lower subsequent score from replacing it.
@@ -32,7 +38,7 @@ The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deploym
 
 High/Long Jump use distance/height as their single-result board. The extra global round-score board previously considered for those stunts is no longer submitted or shown. Local record fields remain compatible.
 
-4. Set the matching environment and enable `enabledForPlayers` on the settings asset only after configuration is ready.
+4. Set the matching environment and enable `enabledForPlayers` on the settings asset only after configuration is ready. Keep `allowAccountSignIn` disabled for the guest-only release.
 5. Validate on an Android device: automatic guest session/name restoration, guest score submission, browser sign-in/link/cancellation/return, offline fallback, linked-account restoration, public-name editing, sign-out to guest, each board's ordering, and mixed-identity match exclusion.
 
 ## Guest and account identity

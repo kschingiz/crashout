@@ -97,14 +97,21 @@ public sealed partial class StuntMenu
         Plate("Wordmark", 293, 49, 320, 78);
         if (next == Page.SignIn)
         {
-            Plate("DarkTab", 960, 550, 1320, 820);
+            bool guestOnly = !online.AccountFeaturesEnabled;
+            Plate("DarkTab", 960, guestOnly ? 530 : 550, 1320, guestOnly ? 680 : 820);
             Label("ACCOUNT", 960, 245, 1150, 100, 86);
             Label(online.IsSignedIn ? "SIGNED IN" : "GUEST PROFILE", 960, 330, 1100, 60, 42);
             Label(online.PlayerName, 960, 405, 1100, 75, 64).richText = false;
-            string description = online.IsSignedIn ? "Your profile is linked to an account.\nYour new scores can appear in the global rankings." : online.CanSubmit ?
+            string description = guestOnly ? (online.CanSubmit ? "Your scores can appear in the global rankings.\nYour guest profile is saved on this device." : "Playing offline. Your local records are saved.\nGlobal rankings will be available when online services are ready.") : online.IsSignedIn ? "Your profile is linked to an account.\nYour new scores can appear in the global rankings." : online.CanSubmit ?
                 "Your guest scores can appear in the global rankings.\nSign in to protect your profile across devices." :
                 "Playing offline. Your local records are saved.\nGlobal rankings will be available when online services are ready.";
             Label(description, 960, 510, 1120, 100, 40);
+            if (guestOnly)
+            {
+                OnlineButton("BACK", 960, 670, 650, CloseSignIn);
+                Label(online.Message, 960, 780, 1120, 80, 33);
+                return;
+            }
             if (!online.IsSignedIn)
             {
                 var signIn = Plate("OrangeTab", 960, 670, 650, 100);
