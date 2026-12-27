@@ -40,11 +40,12 @@ public static class CheckPersonalLeaderboard
         try
         {
             var backend=new Backend();var online=new StuntOnline(true,backend);await online.SignInAsync();
-            foreach(int rank in new[]{1,2,3,4,5,7,500,800})
+            foreach(int rank in new[]{1,2,3,4,5,6,7,500,799,800})
             {
                 backend.rank=rank;
                 var page=await online.ReadPersonalAsync(StuntMenu.Stunt.LongJump,StuntLeaderboardMetric.Measurement,"me");
-                var expected=Enumerable.Range(1,3).Concat(Enumerable.Range(Math.Max(1,rank-3),Math.Min(800,rank+3)-Math.Max(1,rank-3)+1)).Distinct().OrderBy(i=>i);
+                var expected=rank<=7 ? Enumerable.Range(1,10) : rank>=799 ? Enumerable.Range(1,3).Concat(Enumerable.Range(794,7)) : Enumerable.Range(1,3).Concat(Enumerable.Range(497,7));
+                Check(page.rows.Count==10,"Rankings did not keep ten rows at #"+rank);
                 Check(page.rows.Select(r=>r.rank).SequenceEqual(expected),"Missing top/neighbour rows at #"+rank);
                 Check(page.rows.Select(r=>r.playerId).Distinct().Count()==page.rows.Count&&page.rows.Count(r=>r.playerId=="me")==1,"Duplicate player at #"+rank);
             }
@@ -60,9 +61,10 @@ public static class CheckPersonalLeaderboard
             Check(!popup.Loading&&popup.Player.rank==500&&popup.Page.rows.Count==10,"#500 popup did not load");
             popup.SelectTab(1);await Task.Delay(20);Check(popup.Tab==1&&!popup.Measurement&&popup.Player.rank==500,"Second record tab failed");
             backend.fail=true;await popup.LoadAsync();Check(!popup.Loading&&popup.Error!=null,"Offline popup did not expose retry state");
-            backend.fail=false;backend.missing=true;backend.rank=500;await popup.LoadAsync();Check(popup.Error==null&&popup.Player==null&&popup.Page.rows.Count==3,"Unranked player state incorrect");
+            backend.fail=false;backend.missing=true;backend.rank=500;await popup.LoadAsync();Check(popup.Error==null&&popup.Player==null&&popup.Page.rows.Count==10,"Unranked player state incorrect");
+            backend.total=4;backend.rank=2;backend.missing=false;await popup.LoadAsync();Check(popup.Page.rows.Count==4&&popup.PreferredHeight==390f,"Small board invented players or changed table height");
             await online.SignOutAsync();Check(await online.ReadPersonalAsync(StuntMenu.Stunt.LongJump,StuntLeaderboardMetric.Measurement,"me")==null,"Signed-out account read personal ranking");
-            return "PASS: #1/#2/#3/#4/#5/#7/#500/#800, top three + three neighbours each side, one best row/player, submission-before-read, two tabs, failure/retry, unranked and signed-out states";
+            return "PASS: #1–#7/#500/#799/#800, ten rows, top-five players see #1–#10; remaining players see top three + seven nearby, one best row/player, submission-before-read, two tabs, failure/retry, unranked and signed-out states";
         }
         finally{if(consent<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",consent);PlayerPrefs.Save();}
     }

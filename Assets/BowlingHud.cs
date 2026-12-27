@@ -222,7 +222,7 @@ public sealed class BowlingHud : MonoBehaviour
             GUI.Label(new Rect(x, rowsY + 35f, width, 100f), popup.Error ?? "Updating your place…", recordMessage);
         else if (popup.Page != null)
         {
-            float y = rowsY, rowHeight = Mathf.Min(22f, (area.height - 210f) / Mathf.Max(1, popup.Page.rows.Count));
+            float y = rowsY, rowHeight = Mathf.Min(22f, (area.height - 210f) / 10f);
             int previousRank = 0;
             foreach (var row in popup.Page.rows)
             {
@@ -239,10 +239,17 @@ public sealed class BowlingHud : MonoBehaviour
                 previousRank = row.rank;
                 y += rowHeight;
             }
-            if (popup.Player == null) GUI.Label(new Rect(x, y + 9f, width, 30f), "No global record yet.", recordMessage);
+            for (int empty = popup.Page.rows.Count; empty < 10; empty++)
+            {
+                GUI.Label(new Rect(x, y, 48f, rowHeight), "—", caption);
+                GUI.Label(new Rect(x + 54f, y, width - 148f, rowHeight), "—", rankingName);
+                GUI.Label(new Rect(x + width - 86f, y, 86f, rowHeight), "—", caption);
+                y += rowHeight;
+            }
         }
         string notice = popup.SubmissionFailed ? "Upload failed. Your local record is saved." :
-            popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." : null;
+            popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." :
+            !popup.Loading && popup.Error == null && popup.Player == null ? "No global record yet." : null;
         if (notice != null) GUI.Label(new Rect(x, area.yMax - 65f, width, 25f), notice, recordMessage);
         GUI.enabled = !popup.Loading;
         if (TextButton(new Rect(x, area.yMax - 39f, 140f, 29f), "REFRESH", false)) _ = popup.LoadAsync();

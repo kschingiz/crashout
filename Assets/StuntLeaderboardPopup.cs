@@ -18,7 +18,7 @@ public sealed class StuntLeaderboardPopup
     public string PlayerId => playerId;
     public StuntLeaderboardPage Page => pages[Tab];
     public StuntLeaderboardRow Player => Page?.rows.Find(row => row.playerId == playerId);
-    public float PreferredHeight => Page == null ? 310f : Math.Max(280f, Math.Min(390f, 210f + Page.rows.Count * 18f));
+    public float PreferredHeight => 390f;
     public bool Measurement => Tab == 0 && StuntOnline.HasMeasurement(Stunt);
     public StuntLeaderboardPopup(StuntOnline online, StuntMenu.Stunt stunt, string playerId, bool matchFinished, Task<bool> submission)
     {

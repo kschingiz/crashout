@@ -121,11 +121,22 @@ public sealed class StuntOnline
         try
         {
             string board = BoardId(stunt, metric);
-            var top = await backend.ReadAsync(board, 0, 3);
-            var around = await backend.ReadAroundAsync(board, 3, playerId);
+            var top = await backend.ReadAsync(board, 0, 10);
+            var player = top.rows.Find(row => row.playerId == playerId);
+            if (player == null)
+            {
+                var around = await backend.ReadAroundAsync(board, 3, playerId);
+                player = around.rows.Find(row => row.playerId == playerId);
+            }
             if (!CanSubmit || PlayerId != playerId) return null;
+            if (player == null || player.rank <= 5) return top;
+            int count = Math.Min(7, Math.Max(0, top.total - 3));
+            int first = Math.Max(4, Math.Min(player.rank - 3, top.total - count + 1));
+            var nearby = await backend.ReadAsync(board, first - 1, count);
+            if (!CanSubmit || PlayerId != playerId) return null;
+            top.rows.RemoveAll(row => row.rank > 3);
             Debug.Log("[Online] Personal leaderboard loaded.");
-            return CombinePersonal(top, around);
+            return CombinePersonal(top, nearby);
         }
         catch { Message = "Couldn't load your global ranking. Try again."; return null; }
     }

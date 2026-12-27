@@ -8,7 +8,7 @@ The release menu contains six stunts. Free Fall remains in source as a deferred 
 - `StuntOnline`: optional account consent, guest reads, submission eligibility, and board IDs.
 - `StuntUgsBackend`: official SDK integration, separate guest/account profiles, browser sign-in, cached-account restoration and serialized service operations.
 - `StuntMenuOnline`: startup account choice, guest browsing, per-stunt/per-record boards, pagination, refresh, sign-in and sign-out.
-- `StuntLeaderboardPopup`: automatically shows two ranking tabs after a signed-in result. Reads wait for score submission, then combine the top three and three neighbours on each side of the player in one compact table, with a divider only where ranks are skipped. The player is highlighted and duplicate player IDs appear once. Continue returns to the normal result controls; Global Rankings reopens the popup.
+- `StuntLeaderboardPopup`: automatically shows two ranking tabs after a signed-in result. Reads wait for score submission, then show ten rows in one compact table: ranks 1–10 for a player in the top five, otherwise the top three plus seven nearby entries, filling from the available side at the edges. A divider appears only where ranks are skipped; boards with fewer than ten entries use empty slots. The player is highlighted and duplicate player IDs appear once. Continue returns to the normal result controls; Global Rankings reopens the popup.
 - `StuntBowling`: captures identity at round start. Three-round totals qualify only if all rounds began with the same signed-in account. Duplicate result callbacks do not submit twice.
 
 `Assets/Resources/StuntOnlineSettings.asset` is disabled by default. No online requests, fabricated scores, API keys or dashboard resources are included in this unconfigured state. Local records continue to work. Guest records are never queued for later upload. A failed submission leaves the local record intact; this first version does not queue retries.
@@ -43,7 +43,7 @@ Complete the UGS notification/account-management requirements for the enabled se
 
 ## Checks
 
-`AgentScripts/CheckPersonalLeaderboard.cs` checks ranks #1/#2/#3/#4/#5/#7/#500/#800, overlap removal, two tabs, submission-before-read, lower-score replacement, offline retry and imported board settings. Its preview uses Editor-only fixture data.
+`AgentScripts/CheckPersonalLeaderboard.cs` checks ranks #1–#7/#500/#799/#800, overlap removal, two tabs, submission-before-read, lower-score replacement, offline retry and imported board settings. Its preview uses Editor-only fixture data.
 
 `AgentScripts/CheckStuntOnline.cs` checks guest access, account gating, cancellation, sign-out, account changes, invalid values, no retroactive uploads, real round carry and duplicate results. Menu checks cover the startup prompt, decline, unavailable state, guest navigation and the six visible stunts. Its `Preview` method uses test data only in the Editor; those fixtures are outside Assets and are not included in builds.
 
