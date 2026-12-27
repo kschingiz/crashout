@@ -121,8 +121,8 @@ public sealed class StuntOnline
         try
         {
             string board = BoardId(stunt, metric);
-            var top = await backend.ReadAsync(board, 0, 5);
-            var around = await backend.ReadAroundAsync(board, 5, playerId);
+            var top = await backend.ReadAsync(board, 0, 3);
+            var around = await backend.ReadAroundAsync(board, 3, playerId);
             if (!CanSubmit || PlayerId != playerId) return null;
             Debug.Log("[Online] Personal leaderboard loaded.");
             return CombinePersonal(top, around);

@@ -40,11 +40,11 @@ public static class CheckPersonalLeaderboard
         try
         {
             var backend=new Backend();var online=new StuntOnline(true,backend);await online.SignInAsync();
-            foreach(int rank in new[]{1,3,5,7,500,800})
+            foreach(int rank in new[]{1,2,3,4,5,7,500,800})
             {
                 backend.rank=rank;
                 var page=await online.ReadPersonalAsync(StuntMenu.Stunt.LongJump,StuntLeaderboardMetric.Measurement,"me");
-                var expected=Enumerable.Range(1,5).Concat(Enumerable.Range(Math.Max(1,rank-5),Math.Min(800,rank+5)-Math.Max(1,rank-5)+1)).Distinct().OrderBy(i=>i);
+                var expected=Enumerable.Range(1,3).Concat(Enumerable.Range(Math.Max(1,rank-3),Math.Min(800,rank+3)-Math.Max(1,rank-3)+1)).Distinct().OrderBy(i=>i);
                 Check(page.rows.Select(r=>r.rank).SequenceEqual(expected),"Missing top/neighbour rows at #"+rank);
                 Check(page.rows.Select(r=>r.playerId).Distinct().Count()==page.rows.Count&&page.rows.Count(r=>r.playerId=="me")==1,"Duplicate player at #"+rank);
             }
@@ -57,12 +57,12 @@ public static class CheckPersonalLeaderboard
             var pending=new TaskCompletionSource<bool>();backend.rank=500;int reads=backend.reads;
             var popup=new StuntLeaderboardPopup(online,StuntMenu.Stunt.LongJump,"me",false,pending.Task);
             Check(popup.Loading&&backend.reads==reads,"Rank queried before score submission completed");pending.SetResult(true);await Task.Delay(20);
-            Check(!popup.Loading&&popup.Player.rank==500&&popup.Page.rows.Count==16,"#500 popup did not load");
+            Check(!popup.Loading&&popup.Player.rank==500&&popup.Page.rows.Count==10,"#500 popup did not load");
             popup.SelectTab(1);await Task.Delay(20);Check(popup.Tab==1&&!popup.Measurement&&popup.Player.rank==500,"Second record tab failed");
             backend.fail=true;await popup.LoadAsync();Check(!popup.Loading&&popup.Error!=null,"Offline popup did not expose retry state");
-            backend.fail=false;backend.missing=true;backend.rank=500;await popup.LoadAsync();Check(popup.Error==null&&popup.Player==null&&popup.Page.rows.Count==5,"Unranked player state incorrect");
+            backend.fail=false;backend.missing=true;backend.rank=500;await popup.LoadAsync();Check(popup.Error==null&&popup.Player==null&&popup.Page.rows.Count==3,"Unranked player state incorrect");
             await online.SignOutAsync();Check(await online.ReadPersonalAsync(StuntMenu.Stunt.LongJump,StuntLeaderboardMetric.Measurement,"me")==null,"Signed-out account read personal ranking");
-            return "PASS: #1/#3/#5/#7/#500/#800, top five + five neighbours each side, one best row/player, submission-before-read, two tabs, failure/retry, unranked and signed-out states";
+            return "PASS: #1/#2/#3/#4/#5/#7/#500/#800, top three + three neighbours each side, one best row/player, submission-before-read, two tabs, failure/retry, unranked and signed-out states";
         }
         finally{if(consent<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",consent);PlayerPrefs.Save();}
     }
@@ -78,9 +78,9 @@ public static class CheckPersonalLeaderboard
         }
         return "PASS: all 12 leaderboard configurations import as descending/KeepBest with no buckets or resets";
     }
-    public static async Task<string> Preview()
+    public static async Task<string> Preview(int rank=500)
     {
-        var backend=new Backend();var online=new StuntOnline(true,backend){PromptHandled=true};
+        var backend=new Backend{rank=rank};var online=new StuntOnline(true,backend){PromptHandled=true};
         int previousConsent=PlayerPrefs.GetInt("Crashout.OnlineConsent",-1);await online.SignInAsync();
         if(previousConsent<0)PlayerPrefs.DeleteKey("Crashout.OnlineConsent");else PlayerPrefs.SetInt("Crashout.OnlineConsent",previousConsent);PlayerPrefs.Save();
         typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,new StuntRecords(System.IO.Path.GetFullPath("output/leaderboard-review/popup-records.json")));
@@ -89,6 +89,6 @@ public static class CheckPersonalLeaderboard
         var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);const BindingFlags F=BindingFlags.NonPublic|BindingFlags.Instance;
         var phase=type.GetField("phase",F);phase.SetValue(game,Enum.Parse(phase.FieldType,"Flying"));type.GetField("jumpMetres",F).SetValue(game,386.6f);
         type.GetMethod("FinishShot",F).Invoke(game,null);type.GetField("showResultAt",F).SetValue(game,0f);await Task.Delay(100);
-        return "Editor-only fake #500 preview; actual result popup opened automatically";
+        return "Editor-only fake #"+rank+" preview; actual result popup opened automatically";
     }
 }

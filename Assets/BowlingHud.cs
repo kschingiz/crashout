@@ -214,32 +214,36 @@ public sealed class BowlingHud : MonoBehaviour
             string label = tab == 1 ? "BEST 3-ROUND TOTAL" : StuntOnline.HasMeasurement(popup.Stunt) ? "BEST SINGLE JUMP" : "BEST ROUND";
             if (TextButton(new Rect(x + tab * (width + 10f) / 2f, area.y + 66f, (width - 10f) / 2f, 34f), label, popup.Tab == tab)) popup.SelectTab(tab);
         }
-        float leftWidth = (width - 20f) * .43f, rightX = x + leftWidth + 20f, rightWidth = width - leftWidth - 20f;
-        float headerY = area.y + 108f, rowsY = headerY + 25f;
-        GUI.Label(new Rect(x, headerY, leftWidth, 22f), "TOP 5", recordMessage);
-        GUI.Label(new Rect(rightX, headerY, rightWidth, 22f), "AROUND YOU", recordMessage);
+        float headerY = area.y + 108f, rowsY = headerY + 24f;
+        GUI.Label(new Rect(x, headerY, 48f, 20f), "RANK", caption);
+        GUI.Label(new Rect(x + 54f, headerY, width - 148f, 20f), "PLAYER", rankingName);
+        GUI.Label(new Rect(x + width - 86f, headerY, 86f, 20f), popup.Measurement ? "METRES" : "SCORE", caption);
         if (popup.Loading || popup.Error != null)
-            GUI.Label(new Rect(x, rowsY + 40f, width, 100f), popup.Error ?? "Updating your place…", recordMessage);
+            GUI.Label(new Rect(x, rowsY + 35f, width, 100f), popup.Error ?? "Updating your place…", recordMessage);
         else if (popup.Page != null)
         {
-            int left = 0, right = 0;
-            float rowHeight = Mathf.Min(22f, (area.height - 210f) / 11f);
+            float y = rowsY, rowHeight = Mathf.Min(22f, (area.height - 210f) / Mathf.Max(1, popup.Page.rows.Count));
+            int previousRank = 0;
             foreach (var row in popup.Page.rows)
             {
-                bool top = row.rank <= 5;
-                float rowX = top ? x : rightX, rowWidth = top ? leftWidth : rightWidth;
-                float y = rowsY + (top ? left++ : right++) * rowHeight;
+                if (previousRank > 0 && row.rank > previousRank + 1)
+                {
+                    Shape(new Rect(x, y + 5f, width, 1f), new Color(.65f, .61f, .53f, .45f));
+                    y += 11f;
+                }
                 bool own = row.playerId == popup.PlayerId;
-                if (own) Shape(new Rect(rowX, y, rowWidth, rowHeight), new Color(.62f, .40f, .05f, .48f));
-                GUI.Label(new Rect(rowX, y, 40f, rowHeight), "#" + row.rank, own ? recordMessage : caption);
-                GUI.Label(new Rect(rowX + 44f, y, rowWidth - 116f, rowHeight), (own ? "YOU · " : "") + row.name, rankingName);
-                GUI.Label(new Rect(rowX + rowWidth - 70f, y, 70f, rowHeight), row.score.ToString(popup.Measurement ? "0.0" : "0.#") + (popup.Measurement ? " m" : ""), own ? recordMessage : caption);
+                if (own) Shape(new Rect(x, y, width, rowHeight), new Color(.62f, .40f, .05f, .48f));
+                GUI.Label(new Rect(x, y, 48f, rowHeight), "#" + row.rank, own ? recordMessage : caption);
+                GUI.Label(new Rect(x + 54f, y, width - 148f, rowHeight), (own ? "YOU · " : "") + (string.IsNullOrWhiteSpace(row.name) ? "PLAYER" : row.name), rankingName);
+                GUI.Label(new Rect(x + width - 86f, y, 86f, rowHeight), row.score.ToString(popup.Measurement ? "0.0" : "0.#") + (popup.Measurement ? " m" : ""), own ? recordMessage : caption);
+                previousRank = row.rank;
+                y += rowHeight;
             }
-            if (right == 0 && popup.Player == null) GUI.Label(new Rect(rightX, rowsY + 30f, rightWidth, 70f), "No global record yet.", recordMessage);
+            if (popup.Player == null) GUI.Label(new Rect(x, y + 9f, width, 30f), "No global record yet.", recordMessage);
         }
-        string notice = popup.SubmissionFailed ? "Upload failed. Rankings show existing records; your local record is saved." :
-            popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." : "One place per player · your highest record counts";
-        GUI.Label(new Rect(x, area.yMax - 68f, width, 25f), notice, recordMessage);
+        string notice = popup.SubmissionFailed ? "Upload failed. Your local record is saved." :
+            popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." : null;
+        if (notice != null) GUI.Label(new Rect(x, area.yMax - 65f, width, 25f), notice, recordMessage);
         GUI.enabled = !popup.Loading;
         if (TextButton(new Rect(x, area.yMax - 39f, 140f, 29f), "REFRESH", false)) _ = popup.LoadAsync();
         GUI.enabled = true;

@@ -1271,8 +1271,9 @@ public sealed class StuntBowling : MonoBehaviour
 
         if (playing && phase == Phase.Result && Time.time >= showResultAt && resultLeaderboard != null && resultLeaderboard.Visible)
         {
-            hud.DrawLeaderboardPopup(resultLeaderboard, new Rect(center.x - Mathf.Min(700f, rightEdge - leftEdge) / 2f, top,
-                Mathf.Min(700f, rightEdge - leftEdge), bottom - top));
+            float popupHeight = Mathf.Min(resultLeaderboard.PreferredHeight, bottom - top);
+            hud.DrawLeaderboardPopup(resultLeaderboard, new Rect(center.x - Mathf.Min(500f, rightEdge - leftEdge) / 2f, center.y - popupHeight / 2f,
+                Mathf.Min(500f, rightEdge - leftEdge), popupHeight));
             GUI.matrix = matrix;
             return;
         }
