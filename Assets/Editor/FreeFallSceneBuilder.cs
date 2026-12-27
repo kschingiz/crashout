@@ -106,8 +106,8 @@ public static class FreeFallSceneBuilder
         foreach(string field in new[]{"jumpCourse","distanceOrigin","dartboard","football"})state.FindProperty(field).objectReferenceValue=null;
         foreach(string field in new[]{"ringRims","pins","breakableCrates","crateSkins","glassChips"})state.FindProperty(field).arraySize=0;
         state.ApplyModifiedPropertiesWithoutUndo();
-        RenderSettings.fogStartDistance=220f;RenderSettings.fogEndDistance=1000f;
-        var camera=(Camera)state.FindProperty("cam").objectReferenceValue;camera.farClipPlane=700f;
+        RenderSettings.fogStartDistance=600f;RenderSettings.fogEndDistance=4000f;
+        var camera=(Camera)state.FindProperty("cam").objectReferenceValue;camera.farClipPlane=5000f;
         EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
         var scenes=EditorBuildSettings.scenes.ToList();if(!scenes.Any(s=>s.path=="Assets/FreeFall.unity"))scenes.Add(new EditorBuildSettingsScene("Assets/FreeFall.unity",true));EditorBuildSettings.scenes=scenes.ToArray();
         AssetDatabase.SaveAssets();return "Created Free Fall scene, three obstacle prefabs, landing pad and build entry";

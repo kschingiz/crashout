@@ -10,8 +10,13 @@ public sealed class FreeFallCourse : MonoBehaviour
     readonly HashSet<Rigidbody> player = new();
     Action<Collider> ignore;
     Action<string, int> awarded;
-    public const float SpawnHeight = 420f;
-    public Vector3 SpawnPoint => target.position + new Vector3(18f, SpawnHeight, -12f);
+    public const float RoundSeconds = 60f, FallSpeed = 38f;
+    public const float SpawnHeight = RoundSeconds * FallSpeed;
+    public const float ObjectHalfSize = 8f, FlightHalfSize = 14f;
+    public const int Layers = 12;
+    Rigidbody torso;
+    float totalMass;
+    public Vector3 SpawnPoint => target.position + new Vector3(12f, SpawnHeight, -12f);
     public int BonusScore { get; private set; }
     public int LandingScore { get; private set; }
     public int Score => BonusScore + LandingScore;
@@ -23,9 +28,10 @@ public sealed class FreeFallCourse : MonoBehaviour
     public float NoticeUntil { get; private set; }
     public IReadOnlyList<FreeFallObstacle> Obstacles => obstacles;
 
-    internal void Prepare(StuntBowling game, IReadOnlyList<Rigidbody> bodies, Action<Collider> ignoreCollision, Action<string, int> onAward, Action<float> onLanding)
+    internal void Prepare(StuntBowling game, IReadOnlyList<Rigidbody> bodies, Rigidbody chest, Action<Collider> ignoreCollision, Action<string, int> onAward, Action<float> onLanding)
     {
-        foreach (var body in bodies) player.Add(body);
+        torso = chest;
+        foreach (var body in bodies) { player.Add(body); totalMass += body.mass; }
         ignore = ignoreCollision; awarded = onAward;
         foreach (var shape in FindObjectsByType<Collider>(FindObjectsSortMode.None))
         {
@@ -36,16 +42,17 @@ public sealed class FreeFallCourse : MonoBehaviour
         }
         // Build a bounded course once per round. Objects reveal ahead of the descent, with no spawn hitches on contact.
         var random = new System.Random(UnityEngine.Random.Range(1, int.MaxValue));
-        bool[] rings = { true, true, true, false, false, false };
+        bool[] rings = new bool[Layers];
+        for (int i = 0; i < Layers / 2; i++) rings[i] = true;
         for (int i = rings.Length - 1; i > 0; i--) { int j = random.Next(i + 1); (rings[i], rings[j]) = (rings[j], rings[i]); }
-        for (int layer = 0; layer < 6; layer++)
+        for (int layer = 0; layer < Layers; layer++)
         {
-            float x = (random.Next(2) == 0 ? -1f : 1f) * (12f + (float)random.NextDouble() * 10f);
-            float z = (float)random.NextDouble() * 24f - 12f;
-            float height = 360f - layer * 55f;
+            float x = (float)random.NextDouble() * ObjectHalfSize * 2f - ObjectHalfSize;
+            float z = (float)random.NextDouble() * ObjectHalfSize * 2f - ObjectHalfSize;
+            float height = Mathf.Lerp(SpawnHeight - 90f, 140f, layer / (float)(Layers - 1));
             Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(x, height, z));
-            Add(cratePrefab, new Vector3(Mathf.Clamp(x + (random.Next(2) == 0 ? -8f : 8f), -22f, 22f), height - 17f,
-                Mathf.Clamp(z + (float)random.NextDouble() * 12f - 6f, -22f, 22f)));
+            Add(cratePrefab, new Vector3(Mathf.Clamp(x + (random.Next(2) == 0 ? -4f : 4f), -ObjectHalfSize, ObjectHalfSize), height - 45f,
+                Mathf.Clamp(z + (float)random.NextDouble() * 8f - 4f, -ObjectHalfSize, ObjectHalfSize)));
         }
         void Add(GameObject prefab, Vector3 offset)
         {
@@ -85,34 +92,56 @@ public sealed class FreeFallCourse : MonoBehaviour
         foreach (var obstacle in obstacles)
         {
             float below = to.y - obstacle.transform.position.y;
-            bool visible = below < 145f && below > -28f;
+            bool visible = below < 220f && below > -28f;
             if (obstacle.gameObject.activeSelf != visible) obstacle.gameObject.SetActive(visible);
             if (visible && airborne) obstacle.CheckPassage(from, to);
         }
         if (!airborne) return;
+        ConstrainFlight(to, bodies);
         Vector2 wish = Vector2.ClampMagnitude(input, 1f);
-        Vector3 relative = to - target.position;
-        if (Mathf.Abs(relative.x) > 55f) wish.x = -Mathf.Sign(relative.x);
-        if (Mathf.Abs(relative.z) > 55f) wish.y = -Mathf.Sign(relative.z);
+        float drag = wish.sqrMagnitude > .01f ? 3.5f : 8f;
+        float vertical = 0f;
+        foreach (var body in bodies) vertical += body.linearVelocity.y * body.mass;
+        vertical /= totalMass;
+        float minimumY = -FallSpeed - Physics.gravity.y * Time.fixedDeltaTime;
+        float lift = Mathf.Max(0f, (minimumY - vertical) / Time.fixedDeltaTime);
         foreach (var body in bodies)
         {
             if (body.isKinematic) continue;
             Vector3 velocity = body.linearVelocity;
-            Vector3 steering = new Vector3(wish.x * 16f - velocity.x, 0f, wish.y * 16f - velocity.z) * 3f;
-            body.AddForce(Physics.gravity + Vector3.ClampMagnitude(steering, 28f), ForceMode.Acceleration);
-            if (velocity.y < -38f) body.linearVelocity = new Vector3(velocity.x, -38f, velocity.z);
+            // Shared vertical air resistance caps the mass-center speed without flattening the tumble.
+            body.AddForce(Physics.gravity + Vector3.up * lift - new Vector3(velocity.x, 0f, velocity.z) * drag, ForceMode.Acceleration);
+        }
+        // Like the other stunts, steer the torso with force; joints carry the limbs along.
+        if (!torso.isKinematic) torso.AddForce(new Vector3(wish.x, 0f, wish.y) * (70f * totalMass), ForceMode.Force);
+    }
+    void ConstrainFlight(Vector3 position, IReadOnlyList<Rigidbody> bodies)
+    {
+        Vector3 relative = position - target.position;
+        Vector3 shift = new Vector3(Mathf.Clamp(relative.x, -FlightHalfSize, FlightHalfSize) - relative.x, 0f,
+            Mathf.Clamp(relative.z, -FlightHalfSize, FlightHalfSize) - relative.z);
+        if (shift.sqrMagnitude == 0f) return;
+        foreach (var body in bodies)
+        {
+            if (body.isKinematic) continue;
+            // Move the ragdoll as one group only at the boundary, preserving joint spacing.
+            body.position += shift;
+            Vector3 velocity = body.linearVelocity;
+            if (shift.x * velocity.x < 0f) velocity.x = 0f;
+            if (shift.z * velocity.z < 0f) velocity.z = 0f;
+            body.linearVelocity = velocity;
         }
     }
+
     internal void Land(Vector3 point)
     {
         if (Landed) return;
         Landed = true; LandedAt = Time.fixedTime;
         LandingDistance = Vector2.Distance(new Vector2(point.x, point.z), new Vector2(target.position.x, target.position.z));
         LandingScore = PointsForLanding(LandingDistance);
-        Notice = LandingScore > 0 ? $"LANDING +{LandingScore}" : "LANDED OFF TARGET";
+        Notice = LandingScore > 0 ? $"LANDING +{LandingScore}" : "OFF-CENTRE LANDING";
         NoticeUntil = Time.time + 3f;
         if (LandingScore > 0) awarded?.Invoke("LANDING", LandingScore);
     }
     internal static int PointsForLanding(float distance) => distance <= 3f ? 500 : distance <= 6f ? 300 : distance <= 10f ? 150 : distance <= 15f ? 50 : 0;
-    public float DistanceToTarget(Vector3 point) => Vector2.Distance(new Vector2(point.x, point.z), new Vector2(target.position.x, target.position.z));
 }

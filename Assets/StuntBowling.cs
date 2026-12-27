@@ -7,6 +7,7 @@ public sealed class StuntBowling : MonoBehaviour
 {
     [SerializeField] FreeFallCourse freeFall;
     bool FreeFall => freeFall != null;
+    Vector3[] freeFallSpin;
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
     [SerializeField] HighJumpCourse jumpCourse;
@@ -116,8 +117,9 @@ public sealed class StuntBowling : MonoBehaviour
         arc.enabled = false;
         harborWater = GameObject.Find("Harbor basin").GetComponent<Renderer>();
         Vector3 waterScale = harborWater.transform.localScale;
-        harborWater.transform.localScale = new Vector3(waterScale.x * 4000f / harborWater.bounds.size.x,
-            waterScale.y, waterScale.z * 4000f / harborWater.bounds.size.z);
+        float waterSize = FreeFall ? 12000f : 4000f;
+        harborWater.transform.localScale = new Vector3(waterScale.x * waterSize / harborWater.bounds.size.x,
+            waterScale.y, waterScale.z * waterSize / harborWater.bounds.size.z);
         var skybox = RenderSettings.skybox;
         if (skybox && skybox.HasProperty("_Tex") && skybox.GetTexture("_Tex") is Cubemap panorama)
         {
@@ -174,11 +176,14 @@ public sealed class StuntBowling : MonoBehaviour
         if (FreeFall)
         {
             Launch(0f);
-            freeFall.Prepare(this, driver.Bodies, driver.IgnoreCollisionWith, (_, _) => stuntSound.RingPassed(), stuntSound.Land);
-            foreach (var body in driver.Bodies) body.isKinematic = true;
+            freeFall.Prepare(this, driver.Bodies, driver.ChestBody, driver.IgnoreCollisionWith, (_, _) => stuntSound.RingPassed(), stuntSound.Land);
+            freeFallSpin = new Vector3[driver.Bodies.Count];
+            for (int i = 0; i < driver.Bodies.Count; i++) { freeFallSpin[i] = driver.Bodies[i].angularVelocity; driver.Bodies[i].isKinematic = true; }
+            goAt = Time.unscaledTime + CountdownSeconds;
             phase = Phase.Countdown;
             car.gameObject.SetActive(false);
-            cam.farClipPlane = 700f;
+            cam.farClipPlane = 5000f;
+            RenderSettings.fogStartDistance = 600f; RenderSettings.fogEndDistance = 4000f;
             cam.nearClipPlane = .12f;
         }
         else { SetUpWheelDust(); SetUpExhaust(model); }
@@ -413,7 +418,7 @@ public sealed class StuntBowling : MonoBehaviour
 
     Vector3 LaunchVelocity(Vector3 origin, float force)
     {
-        if (FreeFall) return Vector3.down * 8f;
+        if (FreeFall) return Vector3.down * FreeFallCourse.FallSpeed;
         if (Football)
         {
             float charge = Mathf.Clamp01(force);
@@ -669,7 +674,7 @@ public sealed class StuntBowling : MonoBehaviour
                 waterSplash = StuntWaterSplash.Create(driver.Bodies, driver.ChestBody.position, WaterLevel, smokeMaterial);
                 stuntSound.Splash();
             }
-            if ((freeFall.Landed && Time.fixedTime - freeFall.LandedAt > 1.3f && !boneDamage.HasPresentation) || flightTime > 40f)
+            if ((freeFall.Landed && Time.fixedTime - freeFall.LandedAt > 1.3f && !boneDamage.HasPresentation) || flightTime > FreeFallCourse.RoundSeconds + 30f)
                 FinishShot();
             return;
         }
@@ -979,7 +984,11 @@ public sealed class StuntBowling : MonoBehaviour
             if (phase == Phase.Countdown && Time.unscaledTime >= goAt)
             {
                 phase = Phase.Flying;
-                foreach (var body in driver.Bodies) { body.isKinematic = false; body.linearVelocity = Vector3.down * 8f; }
+                for (int i = 0; i < driver.Bodies.Count; i++)
+                {
+                    var body = driver.Bodies[i]; body.isKinematic = false;
+                    body.linearVelocity = Vector3.down * FreeFallCourse.FallSpeed; body.angularVelocity = freeFallSpin[i];
+                }
             }
             ReadFreeFallInput();
             return;
@@ -1299,27 +1308,10 @@ public sealed class StuntBowling : MonoBehaviour
             if (Time.time < freeFall.NoticeUntil) hud.DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), freeFall.Notice);
             if (phase == Phase.Flying && !freeFall.Landed && !waterSplash)
             {
-                int markers = 0;
-                foreach (var obstacle in freeFall.Obstacles)
-                {
-                    if (!obstacle.gameObject.activeInHierarchy || obstacle.Scored) continue;
-                    Vector3 point = cam.WorldToScreenPoint(obstacle.transform.position);
-                    if (point.z <= 0f || point.x < 0 || point.x > Screen.width || point.y < 45f || point.y > Screen.height - 100f) continue;
-                    if (markers++ >= 2) break;
-                    string label = obstacle.Kind == FreeFallObstacle.Type.Ring ? "RING +250" : obstacle.Kind == FreeFallObstacle.Type.Dartboard ? "BULLSEYE +500" : "CRATE +100";
-                    float radius = obstacle.Kind == FreeFallObstacle.Type.Crate ? 1.8f : 5.5f;
-                    float extent = Mathf.Abs(cam.WorldToScreenPoint(obstacle.transform.position + cam.transform.right * radius).x - point.x);
-                    float labelY = (Screen.height - point.y + extent) / GuiScale + 3f;
-                    Rect marker = new Rect(Mathf.Clamp(point.x / GuiScale - 55f, leftEdge, rightEdge - 110f), labelY, 110f, 18f);
-                    Rect pad = new Rect(FreeFallPad.x - 65f, FreeFallPad.y - 65f, 130f, 130f);
-                    if (labelY < bottom - 40f && !marker.Overlaps(pad)) hud.DrawFreeFallMarker(marker, label);
-                }
-                Vector3 landing = cam.WorldToScreenPoint(freeFall.TargetPoint);
-                if (landing.z > 0f && landing.y > 70f && landing.y < Screen.height - 100f)
-                    hud.DrawFreeFallMarker(new Rect(Mathf.Clamp(landing.x / GuiScale - 65f, leftEdge, rightEdge - 130f), (Screen.height - landing.y) / GuiScale + 20f, 130f, 18f), "LANDING TARGET");
                 hud.DrawDrivePad(FreeFallPad, stick, StickTravel);
                 hud.DrawPrompt(new Rect(FreeFallPad.x - 55f, FreeFallPad.y + 58f, 110f, 22f), "AIR STEER");
-                hud.DrawPrompt(new Rect(rightEdge - 140f, bottom - 35f, 140f, 35f), $"TARGET {freeFall.DistanceToTarget(driver.Chest.position):0.0} m");
+                int seconds = Mathf.CeilToInt(Mathf.Max(0f, FreeFallCourse.RoundSeconds - flightTime));
+                hud.DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"TIME {seconds / 60}:{seconds % 60:00}");
             }
         }
         if (waterSplash && phase == Phase.Flying)

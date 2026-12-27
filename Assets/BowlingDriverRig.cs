@@ -3,7 +3,7 @@ using UnityEngine;
 
 internal sealed class BowlingDriverRig
 {
-    enum LaunchPose { FeetFirst, HeadFirst, Superman, Sideways, SkyDive }
+    enum LaunchPose { FeetFirst, HeadFirst, Superman, Sideways }
     static int previousPose = -1;
     const float EjectionLift = .32f;
     static readonly string[] Sides = { "l", "r" };
@@ -66,8 +66,8 @@ internal sealed class BowlingDriverRig
     {
         Vector3 origin = LaunchOrigin;
         model.SetParent(null, true);
-        LaunchPose pose = freeFall ? LaunchPose.SkyDive : ChoosePose();
-        PoseForLaunch(pose, freeFall ? Vector3.forward : velocity.normalized);
+        LaunchPose pose = ChoosePose();
+        PoseForLaunch(pose, freeFall ? new Vector3(0f, -.6f, 1f).normalized : velocity.normalized);
         model.position += origin - Chest.position;
         foreach (var renderer in seatedRenderers) renderer.forceRenderingOff = false;
         physicsRoot = new GameObject($"{model.name} Ragdoll").transform;
@@ -125,7 +125,7 @@ internal sealed class BowlingDriverRig
         {
             float sign = side == "l" ? -1f : 1f;
             bool reaching = pose == LaunchPose.Superman;
-            Vector3 arm = pose == LaunchPose.SkyDive ? new Vector3(sign * .95f, .3f, .05f) : reaching ? new Vector3(sign * .15f, 1f, .1f) :
+            Vector3 arm = reaching ? new Vector3(sign * .15f, 1f, .1f) :
                 pose == LaunchPose.Sideways ? new Vector3(sign, .1f, .1f) :
                 new Vector3(sign * .42f, -.8f, .25f);
             AimBone("upperarm_" + side, "lowerarm_" + side, arm);
@@ -138,7 +138,7 @@ internal sealed class BowlingDriverRig
         Vector3 spine = (bones["head"].position - bones["pelvis"].position).normalized;
         Vector3 target = pose == LaunchPose.FeetFirst ? -heading :
             pose == LaunchPose.Sideways ? Vector3.Cross(Vector3.up, heading).normalized : heading;
-        model.rotation = Quaternion.AngleAxis(pose == LaunchPose.SkyDive ? 0f : Random.Range(-16f, 16f), heading)
+        model.rotation = Quaternion.AngleAxis(Random.Range(-16f, 16f), heading)
             * Quaternion.FromToRotation(spine, target) * model.rotation;
     }
 
@@ -159,6 +159,7 @@ internal sealed class BowlingDriverRig
     void StartTumble(Vector3 velocity, Rigidbody pelvis, Rigidbody chest, LaunchPose pose)
     {
         Vector3 heading = Vector3.ProjectOnPlane(velocity, Vector3.up).normalized;
+        if (heading.sqrMagnitude < .01f) heading = Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, heading);
         Vector3 spin = pose switch
         {
@@ -182,7 +183,7 @@ internal sealed class BowlingDriverRig
             Vector3 radius = body.worldCenterOfMass - center;
             body.linearVelocity = velocity + Vector3.Cross(spin, radius);
             body.angularVelocity = spin;
-            if (pose != LaunchPose.SkyDive && body != pelvis && body != chest)
+            if (body != pelvis && body != chest)
                 body.angularVelocity += Random.insideUnitSphere * 2.8f;
         }
     }

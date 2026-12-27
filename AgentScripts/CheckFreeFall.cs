@@ -27,11 +27,13 @@ public static class CheckFreeFall
             var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);
             type.GetField("goAt",F).SetValue(game,Time.unscaledTime-1f);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(type.GetField("phase",F).GetValue(game).ToString()!="Result"&&timer.ElapsedMilliseconds<30000)await Task.Delay(30);
+            while(type.GetField("phase",F).GetValue(game).ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
             var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
             if(type.GetField("phase",F).GetValue(game).ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
-            if(course.Obstacles.Count!=12)throw new Exception("Obstacle count grew during the descent");
-            return $"PASS: natural 420m descent reached ground and results in {timer.ElapsedMilliseconds/1000f:0.0}s; score {course.Score}, landing distance {course.LandingDistance:0.0}m; 12 pooled obstacles";
+            if(course.Obstacles.Count!=FreeFallCourse.Layers*2)throw new Exception("Obstacle count grew during the descent");
+            float elapsed=(float)type.GetField("flightTime",F).GetValue(game);
+            if(elapsed<58f||elapsed>70f)throw new Exception("Descent duration outside minute-long range: "+elapsed);
+            return $"PASS: {elapsed:0.0}s game-time; natural minute-long descent reached ground and results in {timer.ElapsedMilliseconds/1000f:0.0}s; score {course.Score}, landing distance {course.LandingDistance:0.0}m; {course.Obstacles.Count} pooled obstacles";
         }
         finally{shared.SetValue(null,previous);if(Directory.Exists(folder))Directory.Delete(folder,true);}
     }
@@ -55,18 +57,35 @@ public static class CheckFreeFall
             var rig=Get(game,"driver");Check(rig!=null,"Free Fall did not initialize");
             var bodies=((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig)).Cast<Rigidbody>().ToArray();
             var chest=(Rigidbody)rig.GetType().GetProperty("ChestBody").GetValue(rig);
+            var poseField=rig.GetType().GetField("previousPose",BindingFlags.Static|BindingFlags.NonPublic);
+            int startingPose=(int)poseField.GetValue(null);
+            Check(startingPose>=0&&startingPose<4,"Free Fall did not use the shared randomized launch poses");
             Check(!((Transform)Get(game,"car")).gameObject.activeSelf,"Car is still visible/active");
             Check(Phase(game)=="Countdown"&&bodies.All(b=>b.isKinematic),"Countdown does not hold skydiver");
-            Check(course.Obstacles.Count==12&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Ring)==3&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Dartboard)==3,"Unexpected randomized course");
+            Check(course.Obstacles.Count==FreeFallCourse.Layers*2&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Ring)==FreeFallCourse.Layers/2&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Dartboard)==FreeFallCourse.Layers/2,"Unexpected randomized course");
+            Check(course.Obstacles.All(o=>Mathf.Abs(o.transform.position.x-course.TargetPoint.x)<=FreeFallCourse.ObjectHalfSize+.01f&&Mathf.Abs(o.transform.position.z-course.TargetPoint.z)<=FreeFallCourse.ObjectHalfSize+.01f),"Obstacle outside compact spawn box");
             Set(game,"goAt",Time.unscaledTime-1);await Task.Delay(100);game.enabled=false;
             Check(Phase(game)=="Flying"&&bodies.All(b=>!b.isKinematic),"Countdown did not start free fall");
             foreach(var input in new[]{Vector2.right,Vector2.left,Vector2.up,Vector2.down})
             {
-                foreach(var b in bodies)b.linearVelocity=Vector3.down*8;
+                var centerShift=new Vector3(course.TargetPoint.x-chest.position.x,0,course.TargetPoint.z-chest.position.z);
+                foreach(var b in bodies){b.position+=centerShift;b.linearVelocity=Vector3.down*FreeFallCourse.FallSpeed;}
+                Set(game,"previousChest",chest.position);
                 Set(game,"stick",input);
+                var pose=bodies.Select(b=>b.position).ToArray();
+                Run(game,"FixedUpdate");
+                Check(bodies.Where((b,i)=>(b.position-pose[i]).sqrMagnitude>.0001f).Count()==0,"Steering teleported the ragdoll instead of applying force");
                 for(int i=0;i<4;i++){Run(game,"FixedUpdate");await Task.Delay(25);}
                 var velocity=bodies.Aggregate(Vector3.zero,(sum,b)=>sum+b.linearVelocity*b.mass)/bodies.Sum(b=>b.mass);
                 Check(Vector2.Dot(new Vector2(velocity.x,velocity.z),input)>.1f,"Air steering failed for "+input);
+            }
+            foreach(var corner in new[]{new Vector2(30,30),new Vector2(-30,-30)})
+            {
+                var offset=course.TargetPoint+new Vector3(corner.x,chest.position.y-course.TargetPoint.y,corner.y)-chest.position;
+                foreach(var b in bodies){b.position+=offset;b.linearVelocity=new Vector3(corner.x,0,corner.y);}
+                var relative=bodies.Select(b=>b.position-chest.position).ToArray();Set(game,"previousChest",chest.position);Set(game,"stick",Vector2.zero);Run(game,"FixedUpdate");
+                Check(Mathf.Abs(chest.position.x-course.TargetPoint.x)<=FreeFallCourse.FlightHalfSize+.01f&&Mathf.Abs(chest.position.z-course.TargetPoint.z)<=FreeFallCourse.FlightHalfSize+.01f,"Flight bounds failed");
+                Check(bodies.Where((b,i)=>(b.position-chest.position-relative[i]).sqrMagnitude>.0001f).Count()==0,"Bounds tore apart joint spacing");
             }
             var ring=course.Obstacles.First(o=>o.Kind==FreeFallObstacle.Type.Ring);
             ring.gameObject.SetActive(true);
@@ -111,6 +130,7 @@ public static class CheckFreeFall
             var positions=course.Obstacles.Select(o=>o.transform.position).ToArray();Run(game,"AdvanceRound");
             await Task.Delay(250);var next=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
             Check((int)Get(next,"round")==2,"Next round did not carry score");
+            Check((int)poseField.GetValue(null)!=startingPose,"Next round repeated the starting pose");
             var nextCourse=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();Check(nextCourse.Obstacles.Where((o,i)=>o.transform.position!=positions[i]).Any(),"Next round reused identical obstacle positions");
             Run(next,"ReturnToMainMenu");await Task.Delay(200);Check(SceneManager.GetActiveScene().name=="MainMenu","Main Menu action failed");
             return "PASS: countdown, no active car, four-axis physics steering, randomized round course, once-only rings/boards, physical crate impact and bone cracking, five landing bands, ground/result/freeze, local records, next round and menu";

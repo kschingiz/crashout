@@ -198,7 +198,6 @@ public sealed class BowlingHud : MonoBehaviour
         return TextButton(new Rect(rect.x + 37f, rect.y + 183f, 180f, 34f), "MAIN MENU", false);
     }
 
-    public void DrawFreeFallMarker(Rect rect, string text) { Panel(rect); GUI.Label(rect, text, caption); }
     public void DrawFreeFallScore(float x, float y, float score, float altitude, int broken)
     {
         Panel(new Rect(x, y, 276f, 50f));
