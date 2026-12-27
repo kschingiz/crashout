@@ -25,6 +25,7 @@ public interface IStuntOnlineBackend
     Task SignOutAsync();
     Task<StuntLeaderboardPage> ReadAsync(string board, int offset, int limit);
     Task SubmitAsync(string board, double score, string playerId);
+    Task<StuntLeaderboardPage> ReadAroundAsync(string board, int neighbours, string playerId);
 }
 
 public sealed class StuntOnline
@@ -86,6 +87,7 @@ public sealed class StuntOnline
         if (available) await backend.SignOutAsync();
         Message = "Signed out. New records will stay on this device.";
     }
+    public static StuntLeaderboardMetric PrimaryMetric(StuntMenu.Stunt stunt) => HasMeasurement(stunt) ? StuntLeaderboardMetric.Measurement : StuntLeaderboardMetric.Round;
     public static bool HasMeasurement(StuntMenu.Stunt stunt) => stunt is StuntMenu.Stunt.HighJump or StuntMenu.Stunt.LongJump;
     public static string BoardId(StuntMenu.Stunt stunt, StuntLeaderboardMetric metric)
     {
@@ -102,19 +104,44 @@ public sealed class StuntOnline
         try { var page = await backend.ReadAsync(board, offset, limit); Message = ""; Debug.Log("[Online] Leaderboard page loaded."); return page; }
         catch { Message = "Couldn't load the leaderboard. Check your connection and try again."; return null; }
     }
-    public async Task SubmitRoundAsync(StuntMenu.Stunt stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
+    public static StuntLeaderboardPage CombinePersonal(StuntLeaderboardPage top, StuntLeaderboardPage around)
     {
-        // Guest records never enter an upload queue, including records made before sign-in.
-        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntMenu.Stunt.FreeFall) return;
-        bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
-        if (!Valid(score) || !Valid(measurement) || (match.HasValue && !Valid(match.Value))) return;
+        var unique = new Dictionary<string, StuntLeaderboardRow>();
+        foreach (var page in new[] { top, around })
+            foreach (var row in page.rows)
+                if (!string.IsNullOrEmpty(row.playerId) && (!unique.TryGetValue(row.playerId, out var old) || row.score > old.score)) unique[row.playerId] = row;
+        var result = new StuntLeaderboardPage { total = top.total };
+        result.rows.AddRange(unique.Values);
+        result.rows.Sort((a, b) => a.rank.CompareTo(b.rank));
+        return result;
+    }
+    public async Task<StuntLeaderboardPage> ReadPersonalAsync(StuntMenu.Stunt stunt, StuntLeaderboardMetric metric, string playerId)
+    {
+        if (!CanSubmit || PlayerId != playerId) return null;
         try
         {
-            await backend.SubmitAsync(BoardId(stunt, StuntLeaderboardMetric.Round), score, roundPlayer);
-            if (HasMeasurement(stunt)) await backend.SubmitAsync(BoardId(stunt, StuntLeaderboardMetric.Measurement), measurement, roundPlayer);
+            string board = BoardId(stunt, metric);
+            var top = await backend.ReadAsync(board, 0, 5);
+            var around = await backend.ReadAroundAsync(board, 5, playerId);
+            if (!CanSubmit || PlayerId != playerId) return null;
+            Debug.Log("[Online] Personal leaderboard loaded.");
+            return CombinePersonal(top, around);
+        }
+        catch { Message = "Couldn't load your global ranking. Try again."; return null; }
+    }
+    public async Task<bool> SubmitRoundAsync(StuntMenu.Stunt stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
+    {
+        // Guest records never enter an upload queue, including records made before sign-in.
+        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntMenu.Stunt.FreeFall) return false;
+        bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
+        if (!Valid(score) || !Valid(measurement) || (match.HasValue && !Valid(match.Value))) return false;
+        try
+        {
+            await backend.SubmitAsync(BoardId(stunt, PrimaryMetric(stunt)), HasMeasurement(stunt) ? measurement : score, roundPlayer);
             if (match.HasValue && matchPlayer == roundPlayer) await backend.SubmitAsync(BoardId(stunt, StuntLeaderboardMetric.Match), match.Value, roundPlayer);
             Message = "Global score submitted."; Debug.Log("[Online] Round score submission completed.");
+            return true;
         }
-        catch { Message = "Global score couldn't be sent. Your local record is saved."; }
+        catch { Message = "Global score couldn't be sent. Your local record is saved."; return false; }
     }
 }

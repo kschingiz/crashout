@@ -55,7 +55,7 @@ public sealed partial class StuntMenu
     }
     void OpenLeaderboard(bool reset = true)
     {
-        if (reset) { boardStunt = Array.IndexOf(stuntOrder, SelectedStunt); metric = StuntLeaderboardMetric.Round; boardOffset = 0; }
+        if (reset) { boardStunt = Array.IndexOf(stuntOrder, SelectedStunt); metric = StuntOnline.PrimaryMetric(SelectedStunt); boardOffset = 0; }
         LoadLeaderboard();
     }
     async void LoadLeaderboard()
@@ -72,7 +72,7 @@ public sealed partial class StuntMenu
     void ChangeLeaderboard(int direction)
     {
         boardStunt = (boardStunt + direction + stuntOrder.Length) % stuntOrder.Length;
-        if (metric == StuntLeaderboardMetric.Measurement && !StuntOnline.HasMeasurement(stuntOrder[boardStunt])) metric = StuntLeaderboardMetric.Round;
+        if (metric != StuntLeaderboardMetric.Match) metric = StuntOnline.PrimaryMetric(stuntOrder[boardStunt]);
         boardOffset = 0; LoadLeaderboard();
     }
     void DrawOnline(Page next)
@@ -106,9 +106,7 @@ public sealed partial class StuntMenu
         OnlineButton("<", 430, 270, 100, () => ChangeLeaderboard(-1));
         Label(stuntNames[(int)stuntOrder[boardStunt]], 960, 270, 840, 85, 64);
         OnlineButton(">", 1490, 270, 100, () => ChangeLeaderboard(1));
-        var metrics = StuntOnline.HasMeasurement(stuntOrder[boardStunt]) ?
-            new[] { StuntLeaderboardMetric.Round, StuntLeaderboardMetric.Match, StuntLeaderboardMetric.Measurement } :
-            new[] { StuntLeaderboardMetric.Round, StuntLeaderboardMetric.Match };
+        var metrics = new[] { StuntOnline.PrimaryMetric(stuntOrder[boardStunt]), StuntLeaderboardMetric.Match };
         for (int i = 0; i < metrics.Length; i++)
         {
             var value = metrics[i]; float x = 960 + (i - (metrics.Length - 1) / 2f) * 440;

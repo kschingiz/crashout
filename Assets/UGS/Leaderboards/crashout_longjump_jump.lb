@@ -1,0 +1,5 @@
+{
+  "Name": "Long Jump - Best Jump",
+  "SortOrder": "desc",
+  "UpdateType": "keepBest"
+}

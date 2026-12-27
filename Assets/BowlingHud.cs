@@ -6,7 +6,7 @@ public sealed class BowlingHud : MonoBehaviour
 {
     static readonly Color TextColor = new(.95f, .90f, .82f);
     static readonly Color AccentColor = new(1f, .70f, .10f);
-    GUIStyle caption, value, speed, message, countdown, action, darkAction, recordMessage, graphite, amber;
+    GUIStyle caption, value, speed, message, countdown, action, darkAction, recordMessage, graphite, amber, rankingName;
     Texture2D icons, skeleton;
     Texture2D[] boneFrames;
     [SerializeField] StuntBowling game;
@@ -25,6 +25,7 @@ public sealed class BowlingHud : MonoBehaviour
         darkAction = Label(18, new Color(.13f, .11f, .08f), FontStyle.BoldAndItalic);
         recordMessage = Label(11, AccentColor, FontStyle.Bold);
         recordMessage.wordWrap = true;
+        rankingName = new GUIStyle(message) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip, richText = false };
         graphite = PlateStyle("GraphitePlate");
         amber = PlateStyle("AmberPlate");
         icons = Resources.Load<Texture2D>("DockyardHUD/ControlIcons");
@@ -196,6 +197,53 @@ public sealed class BowlingHud : MonoBehaviour
     {
         Rect rect = ResultRect(center);
         return TextButton(new Rect(rect.x + 37f, rect.y + 183f, 180f, 34f), "MAIN MENU", false);
+    }
+
+    public bool LeaderboardButton(Rect rect) => TextButton(rect, "GLOBAL RANKINGS", false);
+
+    public void DrawLeaderboardPopup(StuntLeaderboardPopup popup, Rect area)
+    {
+        Panel(area);
+        float x = area.x + 18f, width = area.width - 36f;
+        GUI.Label(new Rect(x, area.y + 10f, width, 28f), "GLOBAL RANKINGS", value);
+        string title = popup.Stunt switch { StuntMenu.Stunt.HighJump => "HIGH JUMP", StuntMenu.Stunt.LongJump => "LONG JUMP", StuntMenu.Stunt.RingOfFire => "RING OF FIRE", _ => popup.Stunt.ToString().ToUpperInvariant() };
+        string rank = popup.Player == null ? "UNRANKED" : "YOUR BEST · #" + popup.Player.rank;
+        GUI.Label(new Rect(x, area.y + 39f, width, 20f), title + "   ·   " + (popup.Loading ? "LOADING…" : rank), caption);
+        for (int tab = 0; tab < 2; tab++)
+        {
+            string label = tab == 1 ? "BEST 3-ROUND TOTAL" : StuntOnline.HasMeasurement(popup.Stunt) ? "BEST SINGLE JUMP" : "BEST ROUND";
+            if (TextButton(new Rect(x + tab * (width + 10f) / 2f, area.y + 66f, (width - 10f) / 2f, 34f), label, popup.Tab == tab)) popup.SelectTab(tab);
+        }
+        float leftWidth = (width - 20f) * .43f, rightX = x + leftWidth + 20f, rightWidth = width - leftWidth - 20f;
+        float headerY = area.y + 108f, rowsY = headerY + 25f;
+        GUI.Label(new Rect(x, headerY, leftWidth, 22f), "TOP 5", recordMessage);
+        GUI.Label(new Rect(rightX, headerY, rightWidth, 22f), "AROUND YOU", recordMessage);
+        if (popup.Loading || popup.Error != null)
+            GUI.Label(new Rect(x, rowsY + 40f, width, 100f), popup.Error ?? "Updating your place…", recordMessage);
+        else if (popup.Page != null)
+        {
+            int left = 0, right = 0;
+            float rowHeight = Mathf.Min(22f, (area.height - 210f) / 11f);
+            foreach (var row in popup.Page.rows)
+            {
+                bool top = row.rank <= 5;
+                float rowX = top ? x : rightX, rowWidth = top ? leftWidth : rightWidth;
+                float y = rowsY + (top ? left++ : right++) * rowHeight;
+                bool own = row.playerId == popup.PlayerId;
+                if (own) Shape(new Rect(rowX, y, rowWidth, rowHeight), new Color(.62f, .40f, .05f, .48f));
+                GUI.Label(new Rect(rowX, y, 40f, rowHeight), "#" + row.rank, own ? recordMessage : caption);
+                GUI.Label(new Rect(rowX + 44f, y, rowWidth - 116f, rowHeight), (own ? "YOU · " : "") + row.name, rankingName);
+                GUI.Label(new Rect(rowX + rowWidth - 70f, y, 70f, rowHeight), row.score.ToString(popup.Measurement ? "0.0" : "0.#") + (popup.Measurement ? " m" : ""), own ? recordMessage : caption);
+            }
+            if (right == 0 && popup.Player == null) GUI.Label(new Rect(rightX, rowsY + 30f, rightWidth, 70f), "No global record yet.", recordMessage);
+        }
+        string notice = popup.SubmissionFailed ? "Upload failed. Rankings show existing records; your local record is saved." :
+            popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." : "One place per player · your highest record counts";
+        GUI.Label(new Rect(x, area.yMax - 68f, width, 25f), notice, recordMessage);
+        GUI.enabled = !popup.Loading;
+        if (TextButton(new Rect(x, area.yMax - 39f, 140f, 29f), "REFRESH", false)) _ = popup.LoadAsync();
+        GUI.enabled = true;
+        if (TextButton(new Rect(area.xMax - 208f, area.yMax - 39f, 190f, 29f), "CONTINUE")) popup.Visible = false;
     }
 
     public void DrawFreeFallScore(float x, float y, float score, float altitude, int broken)

@@ -6,6 +6,7 @@ using Unity.Services.Authentication.PlayerAccounts;
 using Unity.Services.Core;
 using Unity.Services.Core.Environments;
 using Unity.Services.Leaderboards;
+using Unity.Services.Leaderboards.Exceptions;
 using UnityEngine;
 
 public sealed class StuntUgsBackend : IStuntOnlineBackend
@@ -100,6 +101,24 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
             var page = new StuntLeaderboardPage { total = response.Total };
             foreach (var entry in response.Results)
                 page.rows.Add(new StuntLeaderboardRow { rank = entry.Rank + 1, playerId = entry.PlayerId, name = entry.PlayerName, score = entry.Score });
+            return page;
+        }
+        finally { gate.Release(); }
+    }
+    public async Task<StuntLeaderboardPage> ReadAroundAsync(string board, int neighbours, string playerId)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            if (AccountId == null || AccountId != playerId) throw new OperationCanceledException();
+            var page = new StuntLeaderboardPage();
+            try
+            {
+                var response = await LeaderboardsService.Instance.GetPlayerRangeAsync(board, new GetPlayerRangeOptions { RangeLimit = neighbours });
+                foreach (var entry in response.Results)
+                    page.rows.Add(new StuntLeaderboardRow { rank = entry.Rank + 1, playerId = entry.PlayerId, name = entry.PlayerName, score = entry.Score });
+            }
+            catch (LeaderboardsException error) when (error.Reason == LeaderboardsExceptionReason.EntryNotFound) { }
             return page;
         }
         finally { gate.Release(); }

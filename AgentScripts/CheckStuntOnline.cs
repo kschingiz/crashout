@@ -27,6 +27,7 @@ public static class CheckStuntOnline
             for(int i=offset;i<Math.Min(offset+limit,20);i++)page.rows.Add(new StuntLeaderboardRow{rank=i+1,playerId="other",name=i==0?"<size=999>DISPLAY NAME</size>":"Player "+(i+1),score=1000-i*10});
             return Task.FromResult(page);
         }
+        public Task<StuntLeaderboardPage> ReadAroundAsync(string board,int neighbours,string playerId) => ReadAsync(board,0,11);
         public Task SubmitAsync(string board,double score,string player) { if(fail)throw new Exception("Offline fixture");if(player==id){writes++;if(board.EndsWith("_match"))matches++;}return Task.CompletedTask; }
     }
     static void Check(bool value,string message){if(!value)throw new Exception(message);}
@@ -40,12 +41,12 @@ public static class CheckStuntOnline
             fake.fail=true;Check(await online.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!string.IsNullOrEmpty(online.Message),"Offline reads did not explain failure");fake.fail=false;
             await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,null,null);Check(fake.writes==0,"Guest score uploaded");
             Check(await online.SignInAsync()&&online.CanSubmit,"Account sign-in failed");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,online.PlayerId);Check(fake.writes==3,"Round, jump and match not submitted");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,null);Check(fake.writes==5,"Guest rounds entered a full-match board");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==5,"Pre-login score uploaded retroactively");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==5,"Invalid score uploaded");
-            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==5&&online.Message.Contains("local record"),"Failed upload did not preserve local-only fallback");fake.fail=false;
-            fake.id="account-two";await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,"account-one","account-one");Check(fake.writes==5,"Score crossed accounts");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,online.PlayerId);Check(fake.writes==2,"Jump and match not submitted");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,online.PlayerId,null);Check(fake.writes==3,"Guest rounds entered a full-match board");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==3,"Pre-login score uploaded retroactively");
+            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==3,"Invalid score uploaded");
+            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,online.PlayerId,online.PlayerId);Check(fake.writes==3&&online.Message.Contains("local record"),"Failed upload did not preserve local-only fallback");fake.fail=false;
+            fake.id="account-two";await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,"account-one","account-one");Check(fake.writes==3,"Score crossed accounts");
             await online.SignOutAsync();Check(!online.CanSubmit,"Sign-out still allows submission");
             fake.waitForCancel=true;var login=online.SignInAsync();online.CancelSignIn();Check(!await login&&!online.CanSubmit,"Canceled sign-in granted global submission");
             var disabled=new StuntOnline(false,null);Check(await disabled.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!await disabled.SignInAsync(),"Unconfigured services fabricated availability");
@@ -95,7 +96,9 @@ public static class CheckStuntOnline
                     var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);
                     var phase=type.GetField("phase",F);phase.SetValue(game,Enum.Parse(phase.FieldType,"Flying"));
                     var football=(FootballCourse)type.GetField("football",F).GetValue(game);typeof(FootballCourse).GetProperty("Points").SetValue(football,100);
-                    type.GetMethod("FinishShot",F).Invoke(game,null);int count=backend.writes;type.GetMethod("FinishShot",F).Invoke(game,null);Check(backend.writes==count,"Duplicate FinishShot uploaded twice");
+                    type.GetMethod("FinishShot",F).Invoke(game,null);
+                    Check((type.GetField("resultLeaderboard",F).GetValue(game)!=null)==(scenario==0||round>1),"Automatic result popup eligibility incorrect");
+                    int count=backend.writes;type.GetMethod("FinishShot",F).Invoke(game,null);Check(backend.writes==count,"Duplicate FinishShot uploaded twice");
                     if(round<3)
                     {
                         if(scenario==1&&round==1)await online.SignInAsync();

@@ -1,0 +1,5 @@
+{
+  "Name": "Football - Best 3-Round Total",
+  "SortOrder": "desc",
+  "UpdateType": "keepBest"
+}

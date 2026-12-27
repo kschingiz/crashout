@@ -9,6 +9,7 @@ public sealed class StuntBowling : MonoBehaviour
     bool FreeFall => freeFall != null;
     Vector3[] freeFallSpin;
     string onlineRoundPlayer, onlineMatchPlayer;
+    StuntLeaderboardPopup resultLeaderboard;
     enum Phase { Countdown, Ready, Driving, Aiming, Flying, Result }
     Phase phase;
     [SerializeField] HighJumpCourse jumpCourse;
@@ -807,8 +808,10 @@ public sealed class StuntBowling : MonoBehaviour
         phase = Phase.Result;
         var changes = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
             Mathf.Round((totalScore - previousScore) * 10f) / 10f, MatchFinished ? totalScore : null);
-        _ = StuntOnline.Shared.SubmitRoundAsync(RecordStunt, Mathf.Round((totalScore - previousScore) * 10f) / 10f,
+        var submission = StuntOnline.Shared.SubmitRoundAsync(RecordStunt, Mathf.Round((totalScore - previousScore) * 10f) / 10f,
             jumpMetres, MatchFinished ? totalScore : null, onlineRoundPlayer, onlineMatchPlayer);
+        if (!FreeFall && onlineRoundPlayer != null && onlineRoundPlayer == StuntOnline.Shared.PlayerId)
+            resultLeaderboard = new StuntLeaderboardPopup(StuntOnline.Shared, RecordStunt, onlineRoundPlayer, MatchFinished, submission);
         recordNotice = changes == StuntRecords.Change.None ? null :
             (changes.HasFlag(StuntRecords.Change.Measurement) ? "NEW JUMP BEST!  " : "") +
             (changes.HasFlag(StuntRecords.Change.RoundScore) ? "NEW ROUND BEST!  " : "") +
@@ -978,7 +981,12 @@ public sealed class StuntBowling : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape)) { ToggleMenu(); return; }
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (phase == Phase.Result && resultLeaderboard != null && resultLeaderboard.Visible) resultLeaderboard.Visible = false;
+            else ToggleMenu();
+            return;
+        }
         if (menuOpen) return;
         if (phase == Phase.Flying)
         {
@@ -1261,6 +1269,14 @@ public sealed class StuntBowling : MonoBehaviour
         bool canDrive = phase is Phase.Ready or Phase.Driving or Phase.Aiming;
         float force = playing && phase == Phase.Aiming ? AimCharge : launchForce;
 
+        if (playing && phase == Phase.Result && Time.time >= showResultAt && resultLeaderboard != null && resultLeaderboard.Visible)
+        {
+            hud.DrawLeaderboardPopup(resultLeaderboard, new Rect(center.x - Mathf.Min(700f, rightEdge - leftEdge) / 2f, top,
+                Mathf.Min(700f, rightEdge - leftEdge), bottom - top));
+            GUI.matrix = matrix;
+            return;
+        }
+
         int roundHits = 0;
         if (!JumpEvent && knockedDown != null)
             foreach (bool hit in knockedDown)
@@ -1368,6 +1384,8 @@ public sealed class StuntBowling : MonoBehaviour
         {
             hud.DrawBoneMap(new Rect(center.x - 264f, center.y - 146f, 254f, 326f), boneDamage);
             hud.DrawRecords(resultCenter, StuntRecords.Shared.Summary(RecordStunt), recordNotice);
+            if (resultLeaderboard != null && hud.LeaderboardButton(new Rect(center.x - 90f, top + 4f, 180f, 30f)))
+                resultLeaderboard.Visible = true;
         }
         float untilGo = goAt - Time.unscaledTime;
         if (phase == Phase.Countdown || (canDrive && untilGo > -ShowGoSeconds))

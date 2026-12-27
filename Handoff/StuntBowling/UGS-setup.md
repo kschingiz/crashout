@@ -8,6 +8,7 @@ The release menu contains six stunts. Free Fall remains in source as a deferred 
 - `StuntOnline`: optional account consent, guest reads, submission eligibility, and board IDs.
 - `StuntUgsBackend`: official SDK integration, separate guest/account profiles, browser sign-in, cached-account restoration and serialized service operations.
 - `StuntMenuOnline`: startup account choice, guest browsing, per-stunt/per-record boards, pagination, refresh, sign-in and sign-out.
+- `StuntLeaderboardPopup`: automatically shows two ranking tabs after a signed-in result. Reads wait for score submission, then combine the top five and five neighbours on each side of the player. The player is highlighted and duplicate player IDs appear once. Continue returns to the normal result controls; Global Rankings reopens the popup.
 - `StuntBowling`: captures identity at round start. Three-round totals qualify only if all rounds began with the same signed-in account. Duplicate result callbacks do not submit twice.
 
 `Assets/Resources/StuntOnlineSettings.asset` is disabled by default. No online requests, fabricated scores, API keys or dashboard resources are included in this unconfigured state. Local records continue to work. Guest records are never queued for later upload. A failed submission leaves the local record intact; this first version does not queue retries.
@@ -18,14 +19,18 @@ The release menu contains six stunts. Free Fall remains in source as a deferred 
 2. Enable Authentication and configure Unity Player Accounts in the Dashboard. Complete the Player Accounts client configuration in the Editor, including Android application redirects/deep links for this package ID and the supported platforms. The sign-in flow opens the system browser; do not embed service-account keys or secrets in the game.
 3. Create the following all-time leaderboards in that environment. Use descending order and **keep the best/highest score**, rather than summing submissions. Disable buckets so a guest can read without first submitting a score. Do not enable automatic resets for these all-time records.
 
-| Stunt | Best round | Best 3-round total | Best measurement |
-| --- | --- | --- | --- |
-| Football | `crashout_football_round` | `crashout_football_match` | — |
-| High Jump | `crashout_highjump_round` | `crashout_highjump_match` | `crashout_highjump_jump` |
-| Long Jump | `crashout_longjump_round` | `crashout_longjump_match` | `crashout_longjump_jump` |
-| Bowling | `crashout_bowling_round` | `crashout_bowling_match` | — |
-| Darts | `crashout_darts_round` | `crashout_darts_match` | — |
-| Ring of Fire | `crashout_ringoffire_round` | `crashout_ringoffire_match` | — |
+The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deployment Window. They all import with descending order, `keepBest`, no buckets, and no resets. Deploy these resources to the selected environment after linking the project; they have not been deployed yet. UGS stores one entry per player ID per board, and `keepBest` prevents a lower subsequent score from replacing it.
+
+| Stunt | Best single result | Best 3-round total |
+| --- | --- | --- |
+| Football | `crashout_football_round` | `crashout_football_match` |
+| High Jump | `crashout_highjump_jump` | `crashout_highjump_match` |
+| Long Jump | `crashout_longjump_jump` | `crashout_longjump_match` |
+| Bowling | `crashout_bowling_round` | `crashout_bowling_match` |
+| Darts | `crashout_darts_round` | `crashout_darts_match` |
+| Ring of Fire | `crashout_ringoffire_round` | `crashout_ringoffire_match` |
+
+High/Long Jump use distance/height as their single-result board. The extra global round-score board previously considered for those stunts is no longer submitted or shown. Local record fields remain compatible.
 
 4. Set the matching environment and enable `enabledForPlayers` on the settings asset only after configuration is ready.
 5. Validate on an Android device: browser success, browser cancellation/return, offline fallback, guest reads, cached account restoration, sign-out, each board's ordering, and signed-in score submission. Test that a guest round cannot enter the match leaderboard after later sign-in.
@@ -38,6 +43,8 @@ Complete the UGS notification/account-management requirements for the enabled se
 
 ## Checks
 
+`AgentScripts/CheckPersonalLeaderboard.cs` checks ranks #1/#3/#5/#7/#500/#800, overlap removal, two tabs, submission-before-read, lower-score replacement, offline retry and imported board settings. Its preview uses Editor-only fixture data.
+
 `AgentScripts/CheckStuntOnline.cs` checks guest access, account gating, cancellation, sign-out, account changes, invalid values, no retroactive uploads, real round carry and duplicate results. Menu checks cover the startup prompt, decline, unavailable state, guest navigation and the six visible stunts. Its `Preview` method uses test data only in the Editor; those fixtures are outside Assets and are not included in builds.
 
 ## Official references consulted
@@ -48,3 +55,5 @@ Complete the UGS notification/account-management requirements for the enabled se
 - [Leaderboards Unity SDK tutorial](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk)
 - [Get scores and pagination](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/get-score)
 - [Add a score](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/add-new-score)
+
+- [Player-centered score ranges](https://docs.unity.com/en-us/leaderboards/tutorials/unity-sdk/get-range-score-player-centered)
