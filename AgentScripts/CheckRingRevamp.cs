@@ -35,6 +35,7 @@ public static class CheckRingRevamp
             Physics.simulationMode = SimulationMode.Script;
             var rings = (LineRenderer[])TestAccess.Get(game, "ringRims");
             var deck = (BoxCollider)TestAccess.Get(game, "landingDeck");
+            Check((Transform)TestAccess.Get(game, "CameraIgnoredObstacles") == rings[0].transform.parent, "Camera does not exclude ring structures");
             Check(rings.Length == 14 && rings.Max(r => r.transform.position.y) > 100f, "Course does not have a high, 14-ring arc");
             Check(rings.Take(7).All(r => r.transform.forward.y > 0f) && rings.Skip(7).All(r => r.transform.forward.y < 0f), "Ring planes do not follow ascent/descent");
             Check(rings.Skip(7).Max(r => r.transform.position.x) > 9f, "Descent does not need lateral steering");
@@ -144,9 +145,13 @@ public static class CheckRingRevamp
             Vector3 launchPosition = Chest(game).position;
             var target = (Transform)TestAccess.Get(game, "landingTarget");
             var damage = TestAccess.Get(game, "boneDamage");
+            Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
+            TestAccess.Run(game, "Follow", true);
             float maxHeight = 0f;
             int ticks = 0;
             bool capturedLanding = false;
+            Vector3 previousCameraOffset = Vector3.zero;
+            float largestCameraShift = 0f;
             for (; ticks < 1100 && (bool)TestAccess.Get(game, "IsFlying"); ticks++)
             {
                 float t = ticks * Time.fixedDeltaTime;
@@ -163,6 +168,14 @@ public static class CheckRingRevamp
                 Call(damage, "Tick", Time.fixedDeltaTime);
                 Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
                 TestAccess.Run(game, "Follow", false);
+                Vector3 cameraOffset = ((Camera)TestAccess.Get(game, "cam")).transform.position - Chest(game).position;
+                if (ticks > 50 && !(bool)TestAccess.Get(game, "HasLanded"))
+                {
+                    float shift = Vector3.Distance(previousCameraOffset, cameraOffset);
+                    largestCameraShift = Mathf.Max(largestCameraShift, shift);
+                    Check(shift < 2f, $"Camera jumped {shift:F2}m while passing rings at t={t:F2}");
+                }
+                previousCameraOffset = cameraOffset;
                 if ((bool)TestAccess.Get(game, "HasLanded"))
                 {
                     var camera = (Camera)TestAccess.Get(game, "cam");
@@ -175,7 +188,7 @@ public static class CheckRingRevamp
                 if (ticks == 150 || ticks == 340)
                 {
                     Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
-                    TestAccess.Run(game, "Follow", true);
+                    TestAccess.Run(game, "Follow", false);
                     Capture(((Camera)TestAccess.Get(game, "cam")), "/tmp/crashout-rings-" + ticks + ".png");
                 }
             }
@@ -187,7 +200,7 @@ public static class CheckRingRevamp
             Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");
             Check(Read<int>(hud, "TargetBonus") > 0 && (bool)TestAccess.Get(game, "HasLanded"), "Reference flight missed the landing target");
             Check(!(bool)TestAccess.Get(game, "IsFlying"), "Reference flight did not settle into results");
-            return $"PASS: Flight: {ticks * Time.fixedDeltaTime:F2}s, peak {maxHeight:F1}m, rings {Read<int>(hud, "RingHits")}/14, target bonus {Read<int>(hud, "TargetBonus")}, landed {(bool)TestAccess.Get(game, "HasLanded")}, distance {distance:F1}m, flying {(bool)TestAccess.Get(game, "IsFlying")}";
+            return $"PASS: Flight: {ticks * Time.fixedDeltaTime:F2}s, peak {maxHeight:F1}m, rings {Read<int>(hud, "RingHits")}/14, target bonus {Read<int>(hud, "TargetBonus")}, landed {(bool)TestAccess.Get(game, "HasLanded")}, distance {distance:F1}m, flying {(bool)TestAccess.Get(game, "IsFlying")}, max camera offset change {largestCameraShift:F2}m/step";
         }
         finally
         {

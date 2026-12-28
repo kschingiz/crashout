@@ -23,6 +23,7 @@ public abstract class StuntEvent : MonoBehaviour
     internal virtual bool HasSettled => true;
     internal virtual Action StabilizeImpact => null;
     internal virtual Transform CameraGoal => null;
+    internal virtual Transform CameraIgnoredObstacles => null;
 
     internal void Bind(StuntManager manager) { Game = manager; Initialize(); }
     protected virtual void Initialize() { }

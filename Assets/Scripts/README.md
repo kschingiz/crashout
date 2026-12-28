@@ -51,3 +51,5 @@ Every stunt uses the same two-axis air joystick (WASD/arrows on desktop). Touch 
 ## Camera clearance
 
 Ring of Fire uses velocity-following framing only while airborne. Landing, splash and results return to the stable chase heading. Shared distance-course camera collision resolution runs after flight-camera smoothing, clears the entire near plane on wide screens, probes above surfaces when a sphere sweep starts overlapping the deck, and uses a raised view when obstacles would push the camera inside the ragdoll.
+
+Ring structures are explicitly excluded from camera sweeps and ground-clearance probes, so passing a hoop cannot lift or push the camera. This exclusion only affects camera queries; all rim/support colliders remain solid for the ragdoll. Landing decks and other ground geometry remain part of camera collision resolution.

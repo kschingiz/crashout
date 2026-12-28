@@ -500,6 +500,7 @@ public sealed class StuntManager : MonoBehaviour
             FlightPath = flightPath,
             Heading = ejected ? (flightPath ? driver.ChestBody.linearVelocity.normalized : flightHeading) : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,
             RigRoot = ejected ? driver.ChestBody.transform.parent : car,
+            IgnoredObstacles = Event.CameraIgnoredObstacles,
             Goal = ejected ? Event.CameraGoal : null
         }, snap);
     }

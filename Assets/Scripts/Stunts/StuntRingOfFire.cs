@@ -13,6 +13,7 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     int RingBonus => (fireRings?.Hits ?? 0) * FireRingCourse.BonusPerRing;
     internal override bool DistanceCamera => true;
     internal override bool FlightPathCamera => true;
+    internal override Transform CameraIgnoredObstacles => ringRims[0].transform.parent;
     internal override Collider LandingSurface => landingDeck;
     public override StuntKind Kind => StuntKind.RingOfFire;
     internal override float AutoEjectForce => 1f;

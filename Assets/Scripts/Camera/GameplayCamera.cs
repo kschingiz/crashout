@@ -7,7 +7,7 @@ internal sealed class GameplayCamera
         public bool Flying, FreeFall, JumpEvent, DistanceCourse, TookOff, FlightPath;
         public float CarSpeed;
         public Vector3 Focus, Heading;
-        public Transform RigRoot, Goal;
+        public Transform RigRoot, Goal, IgnoredObstacles;
     }
     readonly Camera cam;
     readonly float baseFieldOfView;
@@ -15,6 +15,7 @@ internal sealed class GameplayCamera
     Vector3 cameraFocus, cameraHeading;
     Vector2 cameraFraming;
     float cameraLead;
+    Transform ignoredObstacles;
 
     public GameplayCamera(Camera camera) { cam = camera; baseFieldOfView = camera.fieldOfView; }
 
@@ -23,6 +24,7 @@ internal sealed class GameplayCamera
         bool flying = frame.Flying;
         Vector3 focus = frame.Focus;
         Transform rigRoot = frame.RigRoot;
+        ignoredObstacles = frame.IgnoredObstacles;
         if (flying && frame.FlightPath)
         {
             float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
@@ -104,11 +106,13 @@ internal sealed class GameplayCamera
         for (int i = 0; i < hits; i++)
         {
             RaycastHit hit = cameraHits[i];
-            if (hit.rigidbody || hit.normal.y < .35f) continue;
+            if (hit.rigidbody || hit.normal.y < .35f || IsIgnoredObstacle(hit.collider)) continue;
             position.y = Mathf.Max(position.y, hit.point.y + clearance / hit.normal.y);
         }
         return position;
     }
+
+    bool IsIgnoredObstacle(Collider collider) => ignoredObstacles && collider.transform.IsChildOf(ignoredObstacles);
 
     Vector3 ClearCameraPosition(Vector3 focus, Vector3 eye, float clearance, Transform rigRoot)
     {
@@ -120,7 +124,7 @@ internal sealed class GameplayCamera
         for (int i = 0; i < count; i++)
         {
             RaycastHit hit = cameraHits[i];
-            if (hit.collider.transform.IsChildOf(rigRoot)) continue;
+            if (hit.collider.transform.IsChildOf(rigRoot) || IsIgnoredObstacle(hit.collider)) continue;
             distance = Mathf.Min(distance, Mathf.Max(.05f, hit.distance - .08f));
         }
         return focus + direction * distance;
