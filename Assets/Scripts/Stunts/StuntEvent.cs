@@ -9,6 +9,8 @@ public abstract class StuntEvent : MonoBehaviour
     public abstract StuntKind Kind { get; }
     internal virtual bool SmoothFlightCamera => false;
     internal virtual bool DistanceCamera => false;
+    internal virtual bool FlightPathCamera => false;
+    internal virtual Collider LandingSurface => Game.Floor;
     internal virtual bool UsesCar => true;
     internal virtual bool UsesRamp => false;
     internal virtual float RampLipZ => float.PositiveInfinity;

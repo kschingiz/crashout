@@ -420,11 +420,14 @@ public sealed class GameHud : MonoBehaviour
             if (Time.time < s.FreeFallNoticeUntil) DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), s.FreeFallNotice);
             if (s.Phase == RoundPhase.Flying && !s.FreeFallLanded && !s.Splash)
             {
-                DrawDrivePad(HudLayout.FreeFallPad, s.Stick, HudLayout.StickTravel);
-                DrawPrompt(new Rect(HudLayout.FreeFallPad.x - 55f, HudLayout.FreeFallPad.y + 58f, 110f, 22f), "AIR STEER");
                 int seconds = Mathf.CeilToInt(Mathf.Max(0f, FreeFallCourse.RoundSeconds - s.FlightTime));
                 DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"TIME {seconds / 60}:{seconds % 60:00}");
             }
+        }
+        if (s.CanAirSteer)
+        {
+            DrawDrivePad(HudLayout.AirPad, s.Stick, HudLayout.StickTravel);
+            DrawPrompt(new Rect(HudLayout.AirPad.x - 78f, HudLayout.AirPad.y + 58f, 156f, 22f), mobile ? "AIR STEER" : "WASD / ARROWS TO STEER");
         }
         if (s.Splash && s.Phase == RoundPhase.Flying)
             DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");

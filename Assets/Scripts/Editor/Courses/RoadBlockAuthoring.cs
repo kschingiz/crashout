@@ -50,6 +50,12 @@ public static class RoadBlockAuthoring
         if (backstop && !retainBackstop) UnityEngine.Object.DestroyImmediate(backstop.gameObject);
 
         var surfaces = new List<Collider> { floor };
+        BoxCollider landingDeck = null;
+        if (game.Event is StuntRingOfFire)
+        {
+            landingDeck = (BoxCollider)new SerializedObject(game.Event).FindProperty("landingDeck").objectReferenceValue;
+            if (landingDeck) surfaces.Add(landingDeck);
+        }
         if (!freeFall)
         {
             var approach = transforms.FirstOrDefault(t => t && t.name == "Downhill approach");
@@ -135,6 +141,16 @@ public static class RoadBlockAuthoring
             Row("Right goal-area boundary", new(edge, gate), new(edge, end));
         }
         if (!retainBackstop) Row("Course end boundary", new(-edge, end), new(edge, end));
+        if (landingDeck)
+        {
+            Bounds deck = landingDeck.bounds;
+            float left = deck.min.x + BlockThickness * .5f, right = deck.max.x - BlockThickness * .5f;
+            float back = deck.min.z + BlockThickness * .5f, front = deck.max.z - BlockThickness * .5f;
+            Row("Left landing-deck boundary", new(left, back), new(left, front));
+            Row("Right landing-deck boundary", new(right, back), new(right, front));
+            Row("Rear landing-deck boundary", new(left, back), new(right, back));
+            Row("Front landing-deck boundary", new(left, front), new(right, front));
+        }
     }
 
     static Bounds BoundsOf(IEnumerable<Renderer> renderers)

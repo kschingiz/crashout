@@ -12,6 +12,8 @@ public static class FireRingSceneBuilder
         if (EditorApplication.isPlaying || UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             throw new InvalidOperationException("Save the scene and exit Play mode before rebuilding.");
         var scene = EditorSceneManager.OpenScene("Assets/RingOfFire.unity");
+        RenderSettings.fogStartDistance = 180f;
+        RenderSettings.fogEndDistance = 1400f;
         var settings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<StuntManager>());
         var eventSettings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<StuntRingOfFire>());
         var rims = eventSettings.FindProperty("ringRims");
@@ -29,95 +31,83 @@ public static class FireRingSceneBuilder
         }
 
         var floor = (BoxCollider)settings.FindProperty("runwayFloor").objectReferenceValue;
-        floor.transform.position = new Vector3(0, -.25f, 20);
-        floor.transform.localScale = new Vector3(28, .5f, 380);
-        var crates = settings.FindProperty("breakableCrates");
-        for (int i = 0; i < crates.arraySize; i++)
-        {
-            var crate = (BoxCollider)crates.GetArrayElementAtIndex(i).objectReferenceValue;
-            crate.transform.rotation = Quaternion.identity;
-            Physics.SyncTransforms();
-            crate.transform.position += Vector3.up * (floor.bounds.max.y - crate.bounds.min.y);
-        }
-        foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (t.name.StartsWith("Center Stripe", StringComparison.Ordinal))
-            {
-                t.position = new Vector3(t.position.x, .025f, t.position.z);
-                t.rotation = Quaternion.identity;
-            }
-            if (t.name.EndsWith(" m", StringComparison.Ordinal) || t.name.EndsWith(" m line", StringComparison.Ordinal))
-                t.gameObject.SetActive(false);
-            if (t.name == "Backstop Arena Barrier")
-            {
-                t.gameObject.SetActive(true);
-                t.position = new Vector3(0, 8, 209.45f);
-                t.localScale = new Vector3(28, 16, 1.1f);
-                const string path = "Assets/BowlingMaterials/Fire Ring backstop.mat";
-                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (!material)
-                {
-                    material = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/BowlingMaterials/Dock retaining wall.mat"));
-                    material.mainTextureScale = new Vector2(6, 3);
-                    material.SetTextureScale("_BumpMap", new Vector2(6, 3));
-                    AssetDatabase.CreateAsset(material, path);
-                }
-                t.GetComponent<Renderer>().sharedMaterial = material;
-            }
-        }
         var car = (Transform)settings.FindProperty("car").objectReferenceValue;
-        car.SetPositionAndRotation(new Vector3(0, .8f, -132), Quaternion.identity);
         var fence = (Transform)settings.FindProperty("fence").objectReferenceValue;
-        fence.position = new Vector3(0, 0, 12);
+        fence.position = new Vector3(0f, 0f, 12f);
         fence.gameObject.SetActive(true);
         foreach (var collider in fence.GetComponentsInChildren<Collider>(true)) collider.enabled = true;
+        car.SetPositionAndRotation(new Vector3(0f, .8f, -132f), Quaternion.identity);
+        // Only the approach is solid: the airborne course crosses open water.
+        const float rear = -170f;
+        float front = fence.position.z + 3f;
+        floor.transform.position = new Vector3(0f, -.25f, (rear + front) * .5f);
+        floor.transform.localScale = new Vector3(28f, .5f, front - rear);
+        foreach (var name in new[] { "Backstop Arena Barrier", "End wall steel frame", "Ring landing deck" })
+        {
+            var old = GameObject.Find(name);
+            if (old) UnityEngine.Object.DestroyImmediate(old);
+        }
+        foreach (var t in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray())
+        {
+            if (t.name.StartsWith("Center Stripe", StringComparison.Ordinal))
+                t.gameObject.SetActive(t.position.z < front);
+            if (t.name.EndsWith(" m", StringComparison.Ordinal) || t.name.EndsWith(" m line", StringComparison.Ordinal))
+                t.gameObject.SetActive(false);
+        }
         var origin = (Transform)eventSettings.FindProperty("distanceOrigin").objectReferenceValue;
         origin.position = fence.position;
         foreach (Transform child in origin) child.gameObject.SetActive(false);
 
-        var root = new GameObject("Fire rings").transform;
-        const float gravity = 9.81f, launchHeight = 1.65f, peak = 12f, forward = 48f;
-        float up = Mathf.Sqrt(2 * gravity * (peak - launchHeight));
-        rims.arraySize = 11;
-        for (int i = 0; i < 11; i++)
+        const float gravity = 9.81f, launchHeight = 2.2f, up = 46f, forward = 32f, radius = 7.2f;
+        float duration = (up + Mathf.Sqrt(up * up + 2f * gravity * launchHeight)) / gravity;
+        float apex = up / gravity;
+        Vector3 Point(float t)
         {
-            float height = 6f * (1f + .2f * (i <= 5 ? i : 10 - i));
-            // Equal height steps need uneven spacing to follow a ballistic arc.
-            float offset = Mathf.Sqrt(Mathf.Max(0, up * up - 2 * gravity * (height - launchHeight)));
-            float time = (up + (i <= 5 ? -offset : offset)) / gravity;
+            float descent = Mathf.Clamp01((t - apex) / (duration - apex));
+            float x = 10f * Mathf.Sin(descent * Mathf.PI);
+            return new Vector3(x, launchHeight + up * t - .5f * gravity * t * t, fence.position.z - 2f + forward * t);
+        }
+        var root = new GameObject("Fire rings").transform;
+        float[] times = { .05f, .115f, .18f, .245f, .31f, .375f, .44f, .56f, .63f, .70f, .77f, .835f, .90f, .95f };
+        rims.arraySize = times.Length;
+        for (int i = 0; i < times.Length; i++)
+        {
+            float time = duration * times[i];
             var ring = UnityEngine.Object.Instantiate(template, root).GetComponent<LineRenderer>();
-            ring.name = $"Fire ring {i + 1}";
-            ring.transform.position = new Vector3(0, height, fence.position.z + forward * time);
-            ring.transform.rotation = Quaternion.identity;
+            ring.name = $"{(i < 7 ? "Ascent" : "Descent")} fire ring {i + 1}";
+            ring.transform.SetPositionAndRotation(Point(time), Quaternion.LookRotation(Point(time + .01f) - Point(time - .01f)));
+            float scale = radius / ring.GetPosition(0).magnitude;
+            for (int j = 0; j < ring.positionCount; j++) ring.SetPosition(j, ring.GetPosition(j) * scale);
+            foreach (var flames in ring.GetComponentsInChildren<ParticleSystem>())
+            {
+                var shape = flames.shape; shape.radius = radius;
+            }
             rims.GetArrayElementAtIndex(i).objectReferenceValue = ring;
-            float radius = ring.GetPosition(0).magnitude;
             foreach (int side in new[] { -1, 1 })
             {
-                float x = side * (radius + .9f), z = ring.transform.position.z;
-                Beam(ring.transform, "Upright", new Vector3(x, .15f, z), new Vector3(x, height, z), .32f, steel);
-                Beam(ring.transform, "Ring arm", new Vector3(x, height, z), new Vector3(side * radius, height, z), .28f, steel);
-                Beam(ring.transform, "Base foot", new Vector3(x, .16f, z - 1.1f), new Vector3(x, .16f, z + 1.1f), .4f, steel);
-                Beam(ring.transform, "Support brace", new Vector3(x, .3f, z - 1.1f), new Vector3(x, height * .6f, z), .2f, steel);
+                Vector3 arm = ring.transform.position + ring.transform.right * (side * (radius + 1f));
+                Vector3 foot = new Vector3(arm.x, -3f, arm.z);
+                Beam(ring.transform, "Upright", foot, arm, .4f, steel);
+                Beam(ring.transform, "Ring arm", arm, ring.transform.position + ring.transform.right * (side * radius), .3f, steel);
+                Beam(ring.transform, "Base foot", foot + Vector3.back * 1.5f, foot + Vector3.forward * 1.5f, .5f, steel);
             }
         }
         UnityEngine.Object.DestroyImmediate(template);
         var landing = (Transform)eventSettings.FindProperty("landingTarget").objectReferenceValue;
-        float landingTime = (up + Mathf.Sqrt(up * up + 2 * gravity * launchHeight)) / gravity;
-        landing.position = new Vector3(0, .03f, fence.position.z + forward * landingTime);
-        var oldFrame = GameObject.Find("End wall steel frame");
-        if (oldFrame) UnityEngine.Object.DestroyImmediate(oldFrame);
-        var frame = new GameObject("End wall steel frame").transform;
-        for (int x = -14; x <= 14; x += 7)
-            Beam(frame, "Wall upright", new Vector3(x, 0, 208.8f), new Vector3(x, 16.3f, 208.8f), .35f, steel);
-        foreach (float y in new[] { .3f, 8f, 16.2f })
-            Beam(frame, "Wall crossbeam", new Vector3(-14.2f, y, 208.8f), new Vector3(14.2f, y, 208.8f), .35f, steel);
+        landing.position = Point(duration) + Vector3.up * .03f;
+        var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        deck.name = "Ring landing deck";
+        deck.transform.position = new Vector3(0f, -.5f, landing.position.z + 35f);
+        deck.transform.localScale = new Vector3(64f, 1f, 140f);
+        deck.GetComponent<Renderer>().sharedMaterial = floor.GetComponent<Renderer>().sharedMaterial;
+        eventSettings.FindProperty("landingDeck").objectReferenceValue = deck.GetComponent<BoxCollider>();
         eventSettings.ApplyModifiedPropertiesWithoutUndo();
         settings.ApplyModifiedPropertiesWithoutUndo();
         RoadBlockAuthoring.Apply(scene);
         ImpactSurfaceAuthoring.LabelScene(scene);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log("FIRE RING COURSE REBUILT: flat dock, bowling fence, 11 rising/falling rings.");
+        Debug.Log("FIRE RING COURSE REBUILT: high arc, seven ascent and seven offset descent rings, separate bullseye deck.");
     }
 
     static void Beam(Transform parent, string name, Vector3 from, Vector3 to, float width, Material material)

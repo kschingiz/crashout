@@ -15,7 +15,7 @@ internal struct HudState
 {
     public StuntKind Kind;
     public RoundPhase Phase;
-    public bool Playing, MenuOpen, Ejected, Splash, CanDrive, CanAim, CanNudge, MatchFinished, FreeFallLanded;
+    public bool Playing, MenuOpen, Ejected, Splash, CanDrive, CanAim, CanAirSteer, CanNudge, MatchFinished, FreeFallLanded;
     public int Round, Rounds, RoundHits, PinCount, DartTilesHit, FootballPoints, RingHits, RingCount, TargetBonus, DartPoints;
     public float Score, Force, BestJump, JumpMetres, AirSpeed, CarKmh, Altitude, BonusUntil, GoAt, ShowResultAt, FlightTime, FreeFallNoticeUntil;
     public int DriveFinger, AirSteer;
@@ -31,7 +31,7 @@ internal static class HudLayout
 {
     public const float StickTravel = 42f;
     public static float Scale => Mathf.Min(Screen.width / 800f, Screen.height / 450f);
-    public static Vector2 FreeFallPad => new(Screen.safeArea.xMin / Scale + 70f, (Screen.height - Screen.safeArea.yMin) / Scale - 96f);
+    public static Vector2 AirPad => new(Screen.safeArea.xMin / Scale + 70f, (Screen.height - Screen.safeArea.yMin) / Scale - 96f);
     public static void ControlRects(out Rect left, out Rect right, out Rect aim)
     {
         Rect safe = Screen.safeArea;

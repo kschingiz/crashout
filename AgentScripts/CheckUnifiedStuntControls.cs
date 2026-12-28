@@ -69,20 +69,21 @@ public static class CheckUnifiedStuntControls
             var bodies = ((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies", f).GetValue(rig)).Cast<Rigidbody>().ToArray();
             foreach (var part in bodies) { part.position += Vector3.up * 50f; part.linearVelocity = Vector3.zero; part.angularVelocity = Vector3.zero; }
             Physics.SyncTransforms();
-            Check(Read("CanNudge"), "Air steering unavailable");
+            Check(Read("CanNudge") || (bool)TestAccess.Get(game, "AllowsAirInput"), "Air steering unavailable");
+            game.enabled = false;
             Check(!Read("NitroActive"), "Car kept boosting after ejection");
             Vector3 side = Vector3.Cross(Vector3.up, (Vector3)Field("flightHeading"));
             float Velocity() => bodies.Sum(b => Vector3.Dot(b.linearVelocity, side) * b.mass) / bodies.Sum(b => b.mass);
-            Set("airSteer", 1); Run("FixedUpdate");
+            Set("airSteer", 1); Set("stick", Vector2.right); Run("FixedUpdate");
             await Task.Delay(100);
             Check(Velocity() > .01f, "Right air steer did not move the ragdoll");
             foreach (var part in bodies) { part.linearVelocity = Vector3.zero; part.angularVelocity = Vector3.zero; }
-            Set("airSteer", -1); Run("FixedUpdate");
+            Set("airSteer", -1); Set("stick", Vector2.left); Run("FixedUpdate");
             await Task.Delay(100);
             Check(Velocity() < -.01f, "Left air steer did not move the ragdoll");
             var landing = Field("landingDetector");
             typeof(LandingDetector).GetField("<LandedAt>k__BackingField", f).SetValue(landing, Time.fixedTime);
-            Check(!Read("CanNudge"), "Steering remained enabled after landing");
+            Check(!Read("CanNudge") && !(bool)TestAccess.Get(game, "AllowsAirInput"), "Steering remained enabled after landing");
             Phase("Result"); Check(!Read("CanAim") && !Read("NitroActive"), "Results still accept charge or boost");
         }
         return "PASS in all 6 stunts: charge from rest anywhere, hidden vector, automatic forward boost, working brakes/reverse, compact shared hit area, launch, physical left/right air steering, and landing/results guards";

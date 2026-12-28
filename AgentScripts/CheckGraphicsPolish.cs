@@ -11,7 +11,7 @@ public static class CheckGraphicsPolish
         var ringLoad=SceneManager.LoadSceneAsync("RingOfFire");while(!ringLoad.isDone)await Task.Delay(20);await Task.Delay(700);
         var rings=UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Where(p=>p.name=="Flames").ToArray();
         int alive=rings.Sum(p=>p.particleCount);
-        if(rings.Length!=11||alive<100||alive>1980)throw new Exception($"Unexpected ring effects: {rings.Length} emitters, {alive} particles");
+        if(rings.Length!=14||alive<100||alive>2520)throw new Exception($"Unexpected ring effects: {rings.Length} emitters, {alive} particles");
         if(rings.Any(p=>p.GetComponent<ParticleSystemRenderer>().sharedMaterial.shader.name!="Crashout/Stunt flame"))throw new Exception("Flame shader missing");
         if(rings.Any(p=>!p.main.prewarm||!p.GetComponent<ParticleSystemRenderer>().sharedMaterial.GetTexture("_Noise")||!p.noise.enabled))throw new Exception("Particle motion, turbulence or prewarm missing");
         var droplet=Resources.Load<Material>("StuntVfx/Droplet");

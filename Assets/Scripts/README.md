@@ -37,3 +37,9 @@ Released stunt rounds finish after the driver’s pelvis/chest and event objects
 `RoadBlockAuthoring` rebuilds the visible concrete boundaries for every stunt using the imported Road_block_v1 prefab. Approaches have 24 m of clear width, with matching downhill/kicker widths and launch fences. Side and reverse limits are physical road blocks rather than hidden position clamps. Football retains its wider goal area; Free Fall has barriers around its landing deck. Course builders call the same authoring helper.
 
 The main menu opens `CreditsPopup`, backed by `Resources/Credits/ThirdParty.json`. Each entry has a creator, source, license link and modification notes. The full font license is bundled and shown at the bottom. `VoiceSources.json` records exact voice recordings, preview URLs and excerpt times. Each character has a separate ejection scream and three short mono 24 kHz impact reactions without immediate repetition. Impacts retain the shared voice cooldown and cannot interrupt the ejection scream.
+
+## Ring of Fire
+
+The charged vehicle ejection follows a high arc over open water: seven ascending hoops and seven laterally offset descending hoops, each oriented perpendicular to the nominal flight path. The full-charge reference reaches about 110 m and the bullseye is about 300 m past launch. A separate 140 m landing deck provides rollout space and uses the same visible concrete boundaries. Rebuild it with **Build → Rebuild Fire Ring Course**.
+
+The shared air joystick (WASD/arrows on desktop) controls lateral speed and forward/backward trim throughout ascent and descent. Gravity stays ballistic. Air steering stops at landing or splash, and the flight-path camera transitions from looking up to looking down along the velocity. Ring passage remains one award per hoop; the existing target accuracy bonuses and three-round records remain in use.

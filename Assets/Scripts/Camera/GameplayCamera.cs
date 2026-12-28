@@ -4,7 +4,7 @@ internal sealed class GameplayCamera
 {
     public struct Frame
     {
-        public bool Flying, FreeFall, JumpEvent, DistanceCourse, TookOff;
+        public bool Flying, FreeFall, JumpEvent, DistanceCourse, TookOff, FlightPath;
         public float CarSpeed;
         public Vector3 Focus, Heading;
         public Transform RigRoot, Goal;
@@ -23,6 +23,19 @@ internal sealed class GameplayCamera
         bool flying = frame.Flying;
         Vector3 focus = frame.Focus;
         Transform rigRoot = frame.RigRoot;
+        if (flying && frame.FlightPath)
+        {
+            float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+            Vector3 direction = frame.Heading.sqrMagnitude > .01f ? frame.Heading : Vector3.forward;
+            cameraHeading = snap ? direction : Vector3.Slerp(cameraHeading, direction, blend).normalized;
+            Vector3 desired = focus - cameraHeading * 10f + Vector3.up * 3f;
+            Vector3 flightEye = ClearCameraPosition(focus, desired, .4f, rigRoot);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, flightEye, snap ? 1f : 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
+            Quaternion look = Quaternion.LookRotation(focus + cameraHeading * 12f - cam.transform.position);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, look, blend);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 68f, blend);
+            return;
+        }
         if (frame.FreeFall)
         {
             Vector3 fallFocus = focus;

@@ -212,7 +212,7 @@ public sealed class StuntManager : MonoBehaviour
             if (body == driver.ChestBody) contact.TorsoFront = body.transform.InverseTransformDirection(driver.Front);
         }
         previousChest = driver.ChestBody.position;
-        landingDetector = runwayFloor.gameObject.AddComponent<LandingDetector>();
+        landingDetector = Event.LandingSurface.gameObject.AddComponent<LandingDetector>();
         landingDetector.Bodies = driver.Bodies;
         Event.OnLaunched(origin);
         gameAudio.Launch();
@@ -473,11 +473,16 @@ public sealed class StuntManager : MonoBehaviour
                 phase = RoundPhase.Flying;
                 Event.CountdownCompleted();
             }
-            controls.ReadFreeFallInput(phase == RoundPhase.Flying && Event.AllowsAirInput);
+            controls.ReadAirInput(phase == RoundPhase.Flying && Event.AllowsAirInput);
             stick = controls.stick;
             return;
         }
         gameAudio.UpdateEngine(carBody.linearVelocity.magnitude, NitroActive ? 1f : throttle, ejected);
+        if (phase == RoundPhase.Flying && Event.AllowsAirInput)
+        {
+            controls.ReadAirInput(true);
+            stick = controls.stick;
+        }
         ReadNudge();
         carSpeed = Vector3.Dot(carBody.linearVelocity, car.forward);
         if (phase == RoundPhase.Countdown)
@@ -520,7 +525,8 @@ public sealed class StuntManager : MonoBehaviour
         {
             Flying = ejected, FreeFall = !Event.UsesCar, JumpEvent = !Event.SmoothFlightCamera, DistanceCourse = Event.DistanceCamera, TookOff = tookOff,
             CarSpeed = carSpeed, Focus = ejected ? driver.Chest.position : car.position + Vector3.up,
-            Heading = ejected ? flightHeading : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,
+            FlightPath = Event.FlightPathCamera,
+            Heading = ejected ? (Event.FlightPathCamera ? driver.ChestBody.linearVelocity.normalized : flightHeading) : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,
             RigRoot = ejected ? driver.ChestBody.transform.parent : car,
             Goal = ejected ? Event.CameraGoal : null
         }, snap);
@@ -548,7 +554,7 @@ public sealed class StuntManager : MonoBehaviour
         {
             Kind = Event.Kind, Phase = phase, Playing = playing, MenuOpen = menuOpen, Ejected = ejected,
             Splash = waterSplash, CanDrive = Event.UsesCar && (phase is RoundPhase.Ready or RoundPhase.Driving or RoundPhase.Aiming),
-            CanAim = CanAim, CanNudge = playing && CanNudge, MatchFinished = MatchFinished,
+            CanAim = CanAim, CanAirSteer = playing && phase == RoundPhase.Flying && Event.AllowsAirInput, CanNudge = playing && CanNudge, MatchFinished = MatchFinished,
             Round = round, Rounds = RoundsPerMatch, Score = totalScore,
             Force = playing && phase == RoundPhase.Aiming ? AimCharge : launchForce, BestJump = bestJump,
             AirSpeed = ejected && driver != null ? driver.ChestBody.linearVelocity.magnitude * 3.6f : 0f,

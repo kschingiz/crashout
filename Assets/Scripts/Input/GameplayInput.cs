@@ -84,10 +84,10 @@ internal sealed class GameplayInput
         if (aimFinger != -1 && !aimFingerFound) CancelAim();
     }
 
-    public void ReadFreeFallInput(bool active)
+    public void ReadAirInput(bool active)
     {
         if (!active) { stick = Vector2.zero; return; }
-        Vector2 origin = HudLayout.FreeFallPad;
+        Vector2 origin = HudLayout.AirPad;
         bool found = false;
         for (int i = 0; i < Input.touchCount; i++)
         {
