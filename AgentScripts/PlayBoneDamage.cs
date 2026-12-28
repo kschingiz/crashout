@@ -13,15 +13,15 @@ public static class PlayBoneDamage
         var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         Type type = typeof(StuntManager);
-        object Field(string name) => StuntTestAccess.Get(game, name);
-        void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
+        object Field(string name) => TestAccess.Get(game, name);
+        void Run(string name, params object[] args) => TestAccess.Run(game, name, args);
         void Check(bool value, string message) { if (!value) throw new Exception(message); }
         Run("Launch", 1f);
-        var contacts = UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None);
+        var contacts = UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None);
         Check(contacts.Length == 11, "All 11 ragdoll bodies need contacts");
         var torso = Array.Find(contacts, c => c.name == "spine_02");
         var torsoBody = torso.GetComponent<Rigidbody>();
-        var contactType = typeof(StuntBoneContact);
+        var contactType = typeof(BoneContact);
         Vector3 front = torso.transform.TransformDirection((Vector3)contactType.GetField("TorsoFront", flags).GetValue(torso));
         Check(front.magnitude > .9f, "Torso front direction missing");
         string Region(Vector3 point) => (string)contactType.GetMethod("RegionAt", flags).Invoke(torso, new object[]{point});

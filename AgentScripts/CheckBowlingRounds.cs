@@ -9,15 +9,15 @@ public static class CheckBowlingRounds
 {
     public static async Task<string> Main()
     {
-        var records = typeof(StuntRecords).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
-        var online = typeof(StuntOnline).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var records = typeof(Records).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var online = typeof(OnlineService).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
         var previousRecords = records.GetValue(null);
         var previousOnline = online.GetValue(null);
         string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "crashout-bowling-check-" + Guid.NewGuid().ToString("N"));
         try
         {
-            records.SetValue(null, new StuntRecords(System.IO.Path.Combine(folder, "records.json")));
-            online.SetValue(null, new StuntOnline(false, null));
+            records.SetValue(null, new Records(System.IO.Path.Combine(folder, "records.json")));
+            online.SetValue(null, new OnlineService(false, null));
             return await CheckRounds();
         }
         finally
@@ -36,8 +36,8 @@ public static class CheckBowlingRounds
         const BindingFlags f=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
         var type=typeof(StuntManager);
         var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
-        object Field(string name)=>StuntTestAccess.Get(game, name);
-        void Run(string name,params object[] args)=>StuntTestAccess.Run(game, name, args);
+        object Field(string name)=>TestAccess.Get(game, name);
+        void Run(string name,params object[] args)=>TestAccess.Run(game, name, args);
         void Check(bool pass,string message){if(!pass)throw new Exception(message);}
         void Phase(string value){var field=type.GetField("phase",f);field.SetValue(game,Enum.Parse(field.FieldType,value));}
         Rigidbody[] Pins()=>(Rigidbody[])Field("pins");
@@ -48,7 +48,7 @@ public static class CheckBowlingRounds
             {
                 await Task.Delay(30);
                 var next=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
-                if(next&&next!=game&&(int)StuntTestAccess.Get(next, "round")==round&&StuntTestAccess.Get(next, "pinsInRound")!=null){game=next;return;}
+                if(next&&next!=game&&(int)TestAccess.Get(next, "round")==round&&TestAccess.Get(next, "pinsInRound")!=null){game=next;return;}
             }
             throw new Exception("Round reload did not finish");
         }
@@ -64,8 +64,8 @@ public static class CheckBowlingRounds
                 var capsule=probes[i].AddComponent<CapsuleCollider>();capsule.radius=.12f;capsule.height=.5f;
                 var body=probes[i].AddComponent<Rigidbody>();body.useGravity=false;body.mass=4;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.linearVelocity=Vector3.forward*75f;
                 int index=i;
-                var listener=probes[i].AddComponent<HighJumpImpactAudio>();
-                typeof(HighJumpImpactAudio).GetProperty("Contact",f).SetValue(listener,(Action<Collision>)(c=>{if(c.collider==wall)hits[index]=true;}));
+                var listener=probes[i].AddComponent<CollisionRelay>();
+                typeof(CollisionRelay).GetProperty("Contact",f).SetValue(listener,(Action<Collision>)(c=>{if(c.collider==wall)hits[index]=true;}));
             }
             Physics.SyncTransforms();
             for(int i=0;i<30&&!hits.All(h=>h);i++)await Task.Delay(30);
@@ -110,7 +110,7 @@ public static class CheckBowlingRounds
         await Next(1);
         Check(Pins().Count(p=>p.gameObject.activeInHierarchy)==10&&(float)Field("totalScore")==0f,"Match reset did not restore full rack");
 
-        var sound=Field("stuntSound");var st=sound.GetType();
+        var sound=Field("gameAudio");var st=sound.GetType();
         var source=(AudioSource)st.GetField("bones",f).GetValue(sound);
         AudioClip previous=null;
         for(int i=0;i<8;i++)

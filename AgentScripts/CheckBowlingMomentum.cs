@@ -16,7 +16,7 @@ public static class CheckBowlingMomentum
         const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         var type = typeof(StuntManager);
-        object Field(string name) => StuntTestAccess.Get(game, name);
+        object Field(string name) => TestAccess.Get(game, name);
         void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
         var car = (Transform)Field("car");
         var body = (Rigidbody)Field("carBody");

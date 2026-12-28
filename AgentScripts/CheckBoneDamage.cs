@@ -7,7 +7,7 @@ public static class CheckBoneDamage
 {
     public static string Main()
     {
-        Type type = typeof(StuntManager).Assembly.GetType("StuntBoneDamage");
+        Type type = typeof(StuntManager).Assembly.GetType("BoneDamage");
         const BindingFlags f = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
         object damage = Activator.CreateInstance(type,true);
         object Call(string name,params object[] args)=>type.GetMethod(name,f).Invoke(damage,args);

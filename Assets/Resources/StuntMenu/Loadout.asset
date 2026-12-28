@@ -3,11 +3,15 @@
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
+  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 25af67c8f6a14bb58406c5e1d4403eca, type: 3}
   m_Name: Loadout
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   driverModels:
   - {fileID: 3344797552917926168, guid: da1203547328fdb41974e0b5334e799a, type: 3}
   - {fileID: 6013024183208075520, guid: 93290e41b7691464eaed605a64eefd60, type: 3}

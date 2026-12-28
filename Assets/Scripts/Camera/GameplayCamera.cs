@@ -1,0 +1,106 @@
+using UnityEngine;
+
+internal sealed class GameplayCamera
+{
+    public struct Frame
+    {
+        public bool Flying, FreeFall, JumpEvent, DistanceCourse, TookOff;
+        public float CarSpeed;
+        public Vector3 Focus, Heading;
+        public Transform RigRoot, Goal;
+    }
+    readonly Camera cam;
+    readonly float baseFieldOfView;
+    readonly RaycastHit[] cameraHits = new RaycastHit[64];
+    Vector3 cameraFocus, cameraHeading;
+    Vector2 cameraFraming;
+    float cameraLead;
+
+    public GameplayCamera(Camera camera) { cam = camera; baseFieldOfView = camera.fieldOfView; }
+
+    public void Follow(Frame frame, bool snap)
+    {
+        bool flying = frame.Flying;
+        Vector3 focus = frame.Focus;
+        Transform rigRoot = frame.RigRoot;
+        if (frame.FreeFall)
+        {
+            Vector3 fallFocus = focus;
+            cam.transform.position = fallFocus + new Vector3(0f, 3.8f, -2.4f);
+            cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -12f, 5f));
+            cam.fieldOfView = 62f;
+            return;
+        }
+        if (frame.Goal != null)
+        {
+            float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, frame.Goal.TransformPoint(new Vector3(-4f, 13f, -36f)), blend);
+            Quaternion look = Quaternion.LookRotation(frame.Goal.TransformPoint(new Vector3(0f, 9f, 2f)) - cam.transform.position);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, look, blend);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 48f, blend);
+            return;
+        }
+        // LateUpdate can read the interpolated render pose instead of the last physics step.
+        Vector3 heading = frame.Heading;
+        Vector2 framing = flying ? new Vector2(4.8f, 2f) : new Vector2(4.7f, 1.55f);
+        if (frame.JumpEvent && !frame.DistanceCourse && frame.TookOff)
+        {
+            heading = new Vector3(-.84f, 0f, .54f);
+            framing = new Vector2(6.8f, 2.5f);
+        }
+        float focusBlend = snap ? 1f : 1f - Mathf.Exp(-20f * Time.unscaledDeltaTime);
+        float framingBlend = snap ? 1f : 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime);
+        cameraFocus = flying && frame.JumpEvent ? focus : Vector3.Lerp(cameraFocus, focus, focusBlend);
+        cameraHeading = snap ? heading : Vector3.Slerp(cameraHeading, heading, framingBlend);
+        cameraFraming = Vector2.Lerp(cameraFraming, framing, framingBlend);
+        cameraLead = Mathf.Lerp(cameraLead, flying ? .4f : 4.2f, framingBlend);
+        float fov = baseFieldOfView + (flying ? 0f : 6f * Mathf.Clamp01(frame.CarSpeed / 50f));
+        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, framingBlend);
+        Vector3 eye = cameraFocus - cameraHeading * cameraFraming.x + Vector3.up * cameraFraming.y;
+        Vector3 shoulder = Vector3.Cross(Vector3.up, cameraHeading) * .62f;
+        if (!flying && !frame.TookOff) eye += shoulder;
+        eye.y = Mathf.Max(eye.y, 1.9f);
+        if (frame.DistanceCourse)
+        {
+            // Clear the full near plane, including its outside corners on wide phones.
+            float halfHeight = cam.nearClipPlane * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
+            float clearance = new Vector3(halfHeight * cam.aspect, halfHeight, cam.nearClipPlane).magnitude + .08f;
+            Vector3 anchor = focus + Vector3.up * clearance;
+            eye = ClearCameraPosition(anchor, eye, clearance, rigRoot);
+            if ((eye - anchor).sqrMagnitude < 4f)
+            {
+                Vector3 raised = ClearCameraPosition(anchor, anchor + Vector3.up * 4f - cameraHeading, clearance, rigRoot);
+                if ((raised - anchor).sqrMagnitude > (eye - anchor).sqrMagnitude) eye = raised;
+            }
+            // A sweep starting inside a ramp or parapet can miss it. Probe from above its top.
+            Vector3 probe = eye + Vector3.up * 18f;
+            int hits = Physics.RaycastNonAlloc(probe, Vector3.down, cameraHits, 18f + clearance * 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+            {
+                RaycastHit hit = cameraHits[i];
+                if (hit.rigidbody || hit.normal.y < .35f) continue;
+                eye.y = Mathf.Max(eye.y, hit.point.y + clearance / hit.normal.y);
+            }
+        }
+        cam.transform.position = eye;
+        cam.transform.LookAt(frame.DistanceCourse && flying ? focus : cameraFocus + cameraHeading * cameraLead + (!flying && !frame.TookOff ? shoulder : Vector3.zero));
+    }
+
+    Vector3 ClearCameraPosition(Vector3 focus, Vector3 eye, float clearance, Transform rigRoot)
+    {
+        Vector3 offset = eye - focus;
+        float distance = offset.magnitude;
+        Vector3 direction = offset.normalized;
+        int count = Physics.SphereCastNonAlloc(focus, clearance, direction, cameraHits, distance,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = cameraHits[i];
+            if (hit.collider.transform.IsChildOf(rigRoot)) continue;
+            distance = Mathf.Min(distance, Mathf.Max(.05f, hit.distance - .08f));
+        }
+        return focus + direction * distance;
+    }
+
+}

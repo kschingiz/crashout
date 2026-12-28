@@ -2,7 +2,7 @@
 
 Generated with the built-in ImageGen tool. Imported assets: `Assets/Resources/BoneDamage/`.
 
-Each anatomy sheet is a 2 x 2 atlas: intact, cracked, snapped, shattered, read left to right and top to bottom. Left/right limb close-ups share the appropriate anatomy sheet and are mirrored in the HUD. `Skeleton.png` is the whole-body results map. Damage masks are normalized top-left rectangles in BowlingHud.
+Each anatomy sheet is a 2 x 2 atlas: intact, cracked, snapped, shattered, read left to right and top to bottom. Left/right limb close-ups share the appropriate anatomy sheet and are mirrored in the HUD. `Skeleton.png` is the whole-body results map. Damage masks are normalized top-left rectangles in GameHud.
 
 ## Shared sheet prompt
 

@@ -16,8 +16,8 @@ Use Unity 6000.3.28f1 with the project's Built-in Render Pipeline. Work in a dup
 
 | Element | Starting asset or object | Art and assembly notes |
 |---|---|---|
-| Car | Bowling.unity → Stunt Car, Assets/StuntLoadout.cs | Keep wheel contacts, seat and launch origin aligned. Match the reference with faded red bodywork, twin charcoal stripes, rubber bumpers and restrained edge wear. |
-| Airborne driver | Driver Seat, serialized driverModels in StuntManager, Assets/BowlingDriverRig.cs | Use the existing articulated rig. Target a pale striped helmet, dark jacket and denim. Match the spread arms and trailing boots during flight. |
+| Car | Bowling.unity → Stunt Car, Assets/Scripts/Vehicles/VehicleLoadout.cs | Keep wheel contacts, seat and launch origin aligned. Match the reference with faded red bodywork, twin charcoal stripes, rubber bumpers and restrained edge wear. |
+| Airborne driver | Driver Seat, serialized driverModels in StuntManager, Assets/Scripts/Player/DriverRig.cs | Use the existing articulated rig. Target a pale striped helmet, dark jacket and denim. Match the spread arms and trailing boots during flight. |
 | Kicker | Models/Kicker.obj and Reference/model-car-ramp.png | Proxy is 4 m wide × 5 m long × 1.15 m high. Fit the visual mesh to the playable launch geometry before detailing. Add plank seams, two pale chevrons and dark side rails. |
 | Bowling rack | Bowling.unity → Pin Rack → Pin 01 through Pin 10 | Preserve the existing rigidbodies, spacing and collision centers. Pin.obj is a 1.76 m modeling proxy with ivory and stripe material slots. Scale only the visual child to the existing pin bounds. |
 | Quay | Assets/BowlingMaterials/Dry quay slabs.png and Quay pavement.png | Concrete joints, a few tire marks down the lane, barriers and tires along its edges. Keep the flight path clear. |
@@ -25,13 +25,13 @@ Use Unity 6000.3.28f1 with the project's Built-in Render Pipeline. Work in a dup
 
 ## HUD assembly
 
-Use Assets/BowlingHud.cs as the integration point. The reference crops give exact visual placement at 1672 × 941. Anchor the event and attempt plates top left, score top right, steering bottom left, speed bottom center and action bottom right. Keep touch controls inside the device safe area. Stack WheelGlyph on TouchDisc for steering. Use TouchDisc plus live text for the right control. Use off-white condensed bold italic lettering with amber score digits and a narrow amber rule below the event name.
+Use Assets/Scripts/Hud/GameHud.cs as the integration point. The reference crops give exact visual placement at 1672 × 941. Anchor the event and attempt plates top left, score top right, steering bottom left, speed bottom center and action bottom right. Keep touch controls inside the device safe area. Stack WheelGlyph on TouchDisc for steering. Use TouchDisc plus live text for the right control. Use off-white condensed bold italic lettering with amber score digits and a narrow amber rule below the event name.
 
 The artwork reads ATTEMPT 1 / 3, 94 KM/H, SCORE 0000 and NUDGE. These are sample frame values. The current game uses three rounds and phase-dependent controls in StuntManager.cs. Bind the actual round count, speed, score and available action. A new flight-control mechanic would be a separate gameplay decision.
 
 ## Stunt code ownership
 
-Each stunt scene has one `StuntManager` and one `StuntEvent` component. The manager owns round transitions, player identity, records, shared driver/vehicle orchestration and HUD actions. `StuntCamera`, `StuntInput` and `StuntVehicleEffects` handle shared presentation and controls.
+Each stunt scene has one `StuntManager` and one `StuntEvent` component. The manager owns round transitions, player identity, records, shared driver/vehicle orchestration and HUD actions. `GameplayCamera`, `GameplayInput` and `VehicleEffects` handle shared presentation and controls.
 
 `StuntBowling`, `StuntHighJump`, `StuntLongJump`, `StuntRingOfFire`, `StuntDarts`, `StuntFootball` and `StuntFreeFall` own their course references, launch calculations, scoring and event rules. `StuntJumpEvent` shares distance/height score accounting. Put a new event's rules in its own `StuntEvent` component; the manager does not select rules by event kind. `StuntCatalog` keeps stable menu, save and leaderboard identities.
 

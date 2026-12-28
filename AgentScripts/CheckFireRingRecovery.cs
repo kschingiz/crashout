@@ -19,11 +19,11 @@ public static class CheckFireRingRecovery
             await Task.Delay(80);
             var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             UnityEngine.Random.InitState(100 + trial);
-            StuntTestAccess.Set(game, "selectedDriver", trial / 8);
+            TestAccess.Set(game, "selectedDriver", trial / 8);
             type.GetMethod("SelectDriver", f).Invoke(game, null);
             type.GetMethod("Launch", f).Invoke(game, new object[] { 1f });
-            var bodies = UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
-            var rims = (LineRenderer[])StuntTestAccess.Get(game, "ringRims");
+            var bodies = UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
+            var rims = (LineRenderer[])TestAccess.Get(game, "ringRims");
             var ring = rims[trial % 2 == 0 ? 0 : 5];
             var chest = bodies.Single(b => b.name == "spine_02");
             float angle = (trial % 4 * 90f + 45f) * Mathf.Deg2Rad;
@@ -46,20 +46,20 @@ public static class CheckFireRingRecovery
                 maxDistance = Mathf.Max(maxDistance, Vector3.Distance(center, chest.position));
                 if (peak > 1000f || !float.IsFinite(peak)) break;
             }
-            string row = $"trial {trial}: peak {peak:0.0} m/s, travel {maxDistance:0.0}m, chest {chest.position}, phase {StuntTestAccess.Get(game, "phase")}, elapsed {Time.time - start:0.00}s";
+            string row = $"trial {trial}: peak {peak:0.0} m/s, travel {maxDistance:0.0}m, chest {chest.position}, phase {TestAccess.Get(game, "phase")}, elapsed {Time.time - start:0.00}s";
             worst = Mathf.Max(worst, peak);
             if (!float.IsFinite(peak) || peak > 85f || maxDistance > 65f) throw new Exception("Unstable ring collision: " + row);
             Debug.Log(row);
         }
         var lastGame = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
-        var shared = typeof(StuntRecords).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var shared = typeof(Records).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
         var previous = shared.GetValue(null);
         string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "crashout-ring-recovery-" + Guid.NewGuid().ToString("N"));
         string path = System.IO.Path.Combine(directory, "records.json");
-        shared.SetValue(null, new StuntRecords(path));
+        shared.SetValue(null, new Records(path));
         try
         {
-            var bodies = UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
+            var bodies = UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
             float level = (float)type.GetProperty("WaterLevel", f).GetValue(lastGame);
             var chest = bodies.Single(b => b.name == "spine_02");
             Vector3 shift = new Vector3(10000f, level - 1f, 10000f) - chest.position;
@@ -70,10 +70,10 @@ public static class CheckFireRingRecovery
             }
             Physics.SyncTransforms();
             type.GetMethod("UpdateShot", f).Invoke(lastGame, null);
-            if (StuntTestAccess.Get(lastGame, "waterSplash") == null)
+            if (TestAccess.Get(lastGame, "waterSplash") == null)
                 throw new Exception("Outside the rendered ocean did not trigger a splash");
-            for (int i = 0; i < 200 && StuntTestAccess.Get(lastGame, "phase").ToString() != "Result"; i++) await Task.Delay(30);
-            if (StuntTestAccess.Get(lastGame, "phase").ToString() != "Result" || bodies.Any(b => !b.isKinematic))
+            for (int i = 0; i < 200 && TestAccess.Get(lastGame, "phase").ToString() != "Result"; i++) await Task.Delay(30);
+            if (TestAccess.Get(lastGame, "phase").ToString() != "Result" || bodies.Any(b => !b.isKinematic))
                 throw new Exception("Escaped ragdoll did not finish the round and freeze");
             return $"PASS: 16 penetrating/glancing rim contacts with both characters, peak {worst:0.0} m/s; ocean entry at 10km; splash ends at results with frozen ragdoll";
         }

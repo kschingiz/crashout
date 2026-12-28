@@ -68,21 +68,21 @@ public static class CheckOnlineRecovery
             };
             authField.SetValue(null, auth);
             boardField.SetValue(null, boards);
-            var backend = new StuntUgsBackend("production");
-            typeof(StuntUgsBackend).GetField("initialized", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(backend, true);
-            var online = new StuntOnline(true, backend, false);
+            var backend = new UgsBackend("production");
+            typeof(UgsBackend).GetField("initialized", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(backend, true);
+            var online = new OnlineService(true, backend, false);
             Check(online.PlayerId == id && online.CanSubmit, "Expiration discarded the cached identity");
             Check(await online.SubmitRoundAsync(StuntKind.Football, 100, 0, null, id, id), "Expired session did not recover for submission");
             Check(signIns == 1 && writes == 1, "Submission did not authenticate before writing");
             authorized = false;
-            Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) != null && signIns == 2,
+            Check(await online.ReadPersonalAsync(StuntKind.Football, LeaderboardMetric.Round, id) != null && signIns == 2,
                 "Expired session did not recover for personal rankings");
             foreach (int place in new[] { 1, 8 })
             {
                 rank = place; failRead = true;
-                Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) == null && online.Message.Length > 0, "Read failure missing");
+                Check(await online.ReadPersonalAsync(StuntKind.Football, LeaderboardMetric.Round, id) == null && online.Message.Length > 0, "Read failure missing");
                 failRead = false;
-                Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) != null && online.Message == "", "Successful reload retained the error");
+                Check(await online.ReadPersonalAsync(StuntKind.Football, LeaderboardMetric.Round, id) != null && online.Message == "", "Successful reload retained the error");
             }
             authorized = false; failRestore = true;
             Check(!await online.SubmitRoundAsync(StuntKind.Football, 100, 0, null, id, id) && writes == 1,

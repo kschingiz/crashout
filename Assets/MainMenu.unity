@@ -139,18 +139,30 @@ GameObject:
 --- !u!4 &101
 Transform:
   m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &930
 MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100}
   m_Enabled: 1
+  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c16fff0f82884e94866290fdb0f79248, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
   ringOfFirePreview: {fileID: 2800000, guid: 3a036f24d20643ac907de57fe064b18c, type: 3}
   dartsPreview: {fileID: 2800000, guid: f9ecdc4ca84540b68c48e8cf56fdb602, type: 3}
 --- !u!1660057539 &9223372036854775807

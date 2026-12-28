@@ -12,30 +12,30 @@ public static class CheckStuntRecords
         void Check(bool condition, string label) { if (!condition) throw new Exception(label); }
         try
         {
-            var records = new StuntRecords(path);
+            var records = new Records(path);
             Check(!records.Get(StuntKind.LongJump).hasRound, "Fresh install has a record");
             Check(records.Summary(StuntKind.LongJump) == "", "Empty record placeholder is visible");
             var changed = records.RecordRound(StuntKind.LongJump, 52.3f, 72.3f);
-            Check(changed.saved && changed.changes == (StuntRecords.Change.Measurement | StuntRecords.Change.RoundScore), "Single-jump notification incorrect");
+            Check(changed.saved && changed.changes == (Records.Change.Measurement | Records.Change.RoundScore), "Single-jump notification incorrect");
             Check(!records.Get(StuntKind.LongJump).hasMatch, "Incomplete match saved as a match record");
             Check(!records.Summary(StuntKind.LongJump).Contains("3-ROUND"), "Missing match record is visible");
             records.RecordRound(StuntKind.LongJump, 43.2f, 63.2f);
             changed = records.RecordRound(StuntKind.LongJump, 48.1f, 68.1f, 203.6f);
-            Check(changed.saved && changed.changes == StuntRecords.Change.MatchScore, "Final round incorrectly replaces best jump");
-            var entry = new StuntRecords(path).Get(StuntKind.LongJump);
+            Check(changed.saved && changed.changes == Records.Change.MatchScore, "Final round incorrectly replaces best jump");
+            var entry = new Records(path).Get(StuntKind.LongJump);
             Check(entry.hasRound && entry.hasMatch && entry.bestMeasurement == 52.3f && entry.bestRoundScore == 72.3f && entry.bestMatchScore == 203.6f,
                 "Distance, bonus-inclusive score or completed match did not persist");
-            Check(records.RecordRound(StuntKind.LongJump, 52.3f, 72.3f, 203.6f) == (StuntRecords.Change.None, true), "Tie announced as new best");
-            Check(records.RecordRound(StuntKind.LongJump, 1f, 2f, 3f) == (StuntRecords.Change.None, true), "Lower result replaced a record");
+            Check(records.RecordRound(StuntKind.LongJump, 52.3f, 72.3f, 203.6f) == (Records.Change.None, true), "Tie announced as new best");
+            Check(records.RecordRound(StuntKind.LongJump, 1f, 2f, 3f) == (Records.Change.None, true), "Lower result replaced a record");
             foreach (StuntKind stunt in Enum.GetValues(typeof(StuntKind)))
             {
                 if (stunt == StuntKind.LongJump) continue;
                 records.RecordRound(stunt, 12.5f, 100f, 250f);
-                entry = new StuntRecords(path).Get(stunt);
+                entry = new Records(path).Get(stunt);
                 Check(entry.bestRoundScore == 100f && entry.bestMatchScore == 250f && entry.hasMatch, "Event did not persist: " + stunt);
                 Check(entry.bestMeasurement == (stunt == StuntKind.HighJump ? 12.5f : 0f), "Score event stored a jump measurement: " + stunt);
             }
-            entry = new StuntRecords(path).Get(StuntKind.LongJump);
+            entry = new Records(path).Get(StuntKind.LongJump);
             Check(entry.bestMeasurement == 52.3f && entry.bestMatchScore == 203.6f, "Another event overwrote long jump");
             foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity })
             {
@@ -54,23 +54,23 @@ public static class CheckStuntRecords
             }
             records.RecordRound(StuntKind.LongJump, 60f, 80f, 230f);
             File.WriteAllText(path, "{broken-json");
-            records = new StuntRecords(path);
+            records = new Records(path);
             Check(records.Get(StuntKind.LongJump).bestMeasurement == 52.3f, "Backup not recovered");
             records.RecordRound(StuntKind.LongJump, 61f, 81f, 231f);
-            Check(new StuntRecords(path).Get(StuntKind.LongJump).bestMatchScore == 231f, "Recovered save cannot update");
-            Check(new StuntRecords(path + ".bak").Get(StuntKind.LongJump).bestMeasurement == 52.3f, "Corrupted primary replaced the good backup");
+            Check(new Records(path).Get(StuntKind.LongJump).bestMatchScore == 231f, "Recovered save cannot update");
+            Check(new Records(path + ".bak").Get(StuntKind.LongJump).bestMeasurement == 52.3f, "Corrupted primary replaced the good backup");
             File.WriteAllText(path, "{broken-json");
             File.WriteAllText(path + ".bak", "{broken-json");
-            records = new StuntRecords(path);
+            records = new Records(path);
             Check(!records.Get(StuntKind.LongJump).hasRound, "Corruption without backup did not recover to empty records");
             records.RecordRound(StuntKind.Football, 0f, 0f, 0f);
-            entry = new StuntRecords(path).Get(StuntKind.Football);
+            entry = new Records(path).Get(StuntKind.Football);
             Check(entry.hasRound && entry.hasMatch && entry.bestMatchScore == 0f, "Completed zero-score match not persisted");
-            Check(new StuntRecords(path + ".bak").Get(StuntKind.Football).hasMatch, "Invalid backup was not repaired after a fresh save");
+            Check(new Records(path + ".bak").Get(StuntKind.Football).hasMatch, "Invalid backup was not repaired after a fresh save");
             string blocker = Path.Combine(directory, "not-a-directory");
             File.WriteAllText(blocker, "existing file");
-            records = new StuntRecords(Path.Combine(blocker, "records.json"));
-            Check(records.RecordRound(StuntKind.LongJump, 20f, 20f) == (StuntRecords.Change.None, false) && !records.Get(StuntKind.LongJump).hasRound,
+            records = new Records(Path.Combine(blocker, "records.json"));
+            Check(records.RecordRound(StuntKind.LongJump, 20f, 20f) == (Records.Change.None, false) && !records.Get(StuntKind.LongJump).hasRound,
                 "Failed write reported a saved personal best");
             return "PASS: all six events, independent distance/points, final-match-only totals, reload persistence, ties/lower scores, invalid values, backup recovery, zero scores, and failed-write rollback";
         }

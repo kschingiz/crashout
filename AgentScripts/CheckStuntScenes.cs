@@ -36,10 +36,14 @@ public static class CheckStuntScenes
                     foreach (var transform in root.GetComponentsInChildren<Transform>(true))
                         if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) > 0)
                             throw new Exception(kind + ": missing script on " + transform.name);
+                foreach (var root in scene.GetRootGameObjects())
+                    foreach (var collider in root.GetComponentsInChildren<Collider>(true))
+                        if (!collider.GetComponentInParent<ImpactSurface>(true))
+                            throw new Exception(kind + ": unlabeled impact surface " + collider.name);
                 checkedScenes++;
             }
         }
         finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
-        return "PASS: " + checkedScenes + " scenes have one manager, the correct event, all course references, and no missing scripts or event state on manager";
+        return "PASS: " + checkedScenes + " scenes have one manager, the correct event, all course references and impact surfaces, and no missing scripts or event state on manager";
     }
 }

@@ -20,10 +20,10 @@ public static class CheckUnifiedStuntControls
             await Task.Delay(80);
             var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             void Check(bool value, string message) { if (!value) throw new Exception(scene + ": " + message); }
-            object Field(string name) => StuntTestAccess.Get(game, name);
-            void Set(string name, object value) => StuntTestAccess.Set(game, name, value);
+            object Field(string name) => TestAccess.Get(game, name);
+            void Set(string name, object value) => TestAccess.Set(game, name, value);
             bool Read(string name) => (bool)type.GetProperty(name, f).GetValue(game);
-            void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
+            void Run(string name, params object[] args) => TestAccess.Run(game, name, args);
             void Phase(string value) { var field = type.GetField("phase", f); field.SetValue(game, Enum.Parse(field.FieldType, value)); }
             var arc = (LineRenderer)Field("arc");
             var car = (Transform)Field("car");
@@ -81,7 +81,7 @@ public static class CheckUnifiedStuntControls
             await Task.Delay(100);
             Check(Velocity() < -.01f, "Left air steer did not move the ragdoll");
             var landing = Field("landingDetector");
-            typeof(BowlingLandingDetector).GetField("<LandedAt>k__BackingField", f).SetValue(landing, Time.fixedTime);
+            typeof(LandingDetector).GetField("<LandedAt>k__BackingField", f).SetValue(landing, Time.fixedTime);
             Check(!Read("CanNudge"), "Steering remained enabled after landing");
             Phase("Result"); Check(!Read("CanAim") && !Read("NitroActive"), "Results still accept charge or boost");
         }

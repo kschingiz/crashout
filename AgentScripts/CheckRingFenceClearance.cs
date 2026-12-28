@@ -12,10 +12,10 @@ public static class CheckRingFenceClearance
     {
         const BindingFlags f=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
         var type=typeof(StuntManager);
-        var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
+        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
         var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-fence-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
+        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
         int cases=0;float lowestRise=float.PositiveInfinity;
         try
         {
@@ -23,8 +23,8 @@ public static class CheckRingFenceClearance
             {
                 var load=SceneManager.LoadSceneAsync("RingOfFire");while(!load.isDone)await Task.Delay(20);await Task.Delay(80);
                 var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();game.enabled=false;
-                object Get(string name)=>StuntTestAccess.Get(game, name);
-                StuntTestAccess.Set(game, "selectedDriver", driver);type.GetMethod("SelectDriver",f).Invoke(game,null);
+                object Get(string name)=>TestAccess.Get(game, name);
+                TestAccess.Set(game, "selectedDriver", driver);type.GetMethod("SelectDriver",f).Invoke(game,null);
                 var car=(Transform)Get("car");var body=(Rigidbody)Get("carBody");var shape=(BoxCollider)Get("carCollider");var fence=(Transform)Get("fence");
                 float front=shape.bounds.max.z-car.position.z;
                 Vector3 position=new Vector3(0,.8f,fence.position.z-.1f-front);

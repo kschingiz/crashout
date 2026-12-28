@@ -37,8 +37,8 @@ public static class CheckHarborWater
         var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         var type = typeof(StuntManager);
         void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-        object Field(string name) => StuntTestAccess.Get(game, name);
-        void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
+        object Field(string name) => TestAccess.Get(game, name);
+        void Run(string name, params object[] args) => TestAccess.Run(game, name, args);
         var water = GameObject.Find("Harbor basin").GetComponent<Renderer>();
         float level = (float)type.GetProperty("WaterLevel", flags).GetValue(game);
         Check(water.sharedMaterial.shader.name == "Crashout/Harbor Ripples" && water.sharedMaterial.renderQueue < 2500, "Water still transparent");
@@ -80,7 +80,7 @@ public static class CheckHarborWater
         }
 
         Run("Launch", 1f);
-        var bodies = UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
+        var bodies = UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None).Select(c => c.GetComponent<Rigidbody>()).ToArray();
         Vector3 center = bodies.Select(b => b.position).Aggregate(Vector3.zero, (a,b) => a+b) / bodies.Length;
         Vector3 shift = new(30f - center.x, level + .3f - bodies.Min(b => b.position.y), 50f - center.z);
         foreach (var body in bodies) { body.position += shift; body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
@@ -91,7 +91,7 @@ public static class CheckHarborWater
         for (int i = 0; i < 30 && Field("waterSplash") == null; i++) await Task.Delay(50);
         var splash = Field("waterSplash");
         Check(splash != null, "Entering visible water did not trigger a splash");
-        float splashLevel = (float)typeof(StuntWaterSplash).GetField("surface", flags).GetValue(splash);
+        float splashLevel = (float)typeof(WaterSplash).GetField("surface", flags).GetValue(splash);
         Check(Mathf.Abs(splashLevel-level) < .001f, "Splash is detached from the mean water surface");
         return $"PASS: solid runway, open-water edges, animated pixels ({change:0.000}), shader compilation, no premature splash and correct water entry";
     }

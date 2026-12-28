@@ -11,27 +11,27 @@ public static class CheckFreeFall
 {
     public static async Task<string> BothDrivers()
     {
-        int previous=PlayerPrefs.GetInt(StuntLoadout.DriverKey,-1);
-        try { for(int i=0;i<2;i++){PlayerPrefs.SetInt(StuntLoadout.DriverKey,i);await Main();}return "PASS: complete Free Fall checks with both characters"; }
-        finally { if(previous<0)PlayerPrefs.DeleteKey(StuntLoadout.DriverKey);else PlayerPrefs.SetInt(StuntLoadout.DriverKey,previous); }
+        int previous=PlayerPrefs.GetInt(VehicleLoadout.DriverKey,-1);
+        try { for(int i=0;i<2;i++){PlayerPrefs.SetInt(VehicleLoadout.DriverKey,i);await Main();}return "PASS: complete Free Fall checks with both characters"; }
+        finally { if(previous<0)PlayerPrefs.DeleteKey(VehicleLoadout.DriverKey);else PlayerPrefs.SetInt(VehicleLoadout.DriverKey,previous); }
     }
     public static async Task<string> NaturalDrop()
     {
         EditorApplication.isPaused=false;
-        var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
+        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-natural-fall-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
+        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
         try
         {
             var load=SceneManager.LoadSceneAsync("FreeFall");while(!load.isDone)await Task.Delay(20);await Task.Delay(100);
             var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var type=typeof(StuntManager);
-            StuntTestAccess.Set(game, "goAt", Time.unscaledTime-1f);
+            TestAccess.Set(game, "goAt", Time.unscaledTime-1f);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(StuntTestAccess.Get(game, "phase").ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
+            while(TestAccess.Get(game, "phase").ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
             var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
-            if(StuntTestAccess.Get(game, "phase").ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
+            if(TestAccess.Get(game, "phase").ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
             if(course.Obstacles.Count!=FreeFallCourse.Layers*2)throw new Exception("Obstacle count grew during the descent");
-            float elapsed=(float)StuntTestAccess.Get(game, "flightTime");
+            float elapsed=(float)TestAccess.Get(game, "flightTime");
             if(elapsed<58f||elapsed>70f)throw new Exception("Descent duration outside minute-long range: "+elapsed);
             return $"PASS: {elapsed:0.0}s game-time; natural minute-long descent reached ground and results in {timer.ElapsedMilliseconds/1000f:0.0}s; score {course.Score}, landing distance {course.LandingDistance:0.0}m; {course.Obstacles.Count} pooled obstacles";
         }
@@ -41,14 +41,14 @@ public static class CheckFreeFall
     public static async Task<string> Main()
     {
         EditorApplication.isPaused=false;
-        var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
+        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-freefall-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
+        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
         var type=typeof(StuntManager);
         void Check(bool value,string message){if(!value)throw new Exception(message);}
-        object Get(StuntManager g,string name)=>StuntTestAccess.Get(g, name);
-        void Set(StuntManager g,string name,object value)=>StuntTestAccess.Set(g, name, value);
-        void Run(StuntManager g,string method,params object[] args)=>StuntTestAccess.Run(g, method, args);
+        object Get(StuntManager g,string name)=>TestAccess.Get(g, name);
+        void Set(StuntManager g,string name,object value)=>TestAccess.Set(g, name, value);
+        void Run(StuntManager g,string method,params object[] args)=>TestAccess.Run(g, method, args);
         string Phase(StuntManager g)=>Get(g,"phase").ToString();
         try
         {
@@ -56,6 +56,7 @@ public static class CheckFreeFall
             var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
             var rig=Get(game,"driver");Check(rig!=null,"Free Fall did not initialize");
             var bodies=((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig)).Cast<Rigidbody>().ToArray();
+            Check(bodies.All(b=>b.GetComponents<CollisionRelay>().Length==1),"Shared impact audio was not attached to Free Fall bodies");
             var chest=(Rigidbody)rig.GetType().GetProperty("ChestBody").GetValue(rig);
             var poseField=rig.GetType().GetField("previousPose",BindingFlags.Static|BindingFlags.NonPublic);
             int startingPose=(int)poseField.GetValue(null);
@@ -126,7 +127,7 @@ public static class CheckFreeFall
             Check(Phase(game)=="Result"&&course.Landed,"Physical landing did not finish round");
             Check(course.LandingScore==500&&Mathf.Abs((float)Get(game,"totalScore")-(1350+physicalDart))<.01,"Landing/round total incorrect");
             Check(bodies.All(b=>b.isKinematic),"Result ragdoll did not freeze");
-            var record=StuntRecords.Shared.Get(StuntKind.FreeFall);Check(record.hasRound&&record.bestRoundScore==1350+physicalDart&&!record.hasMatch,"Free Fall local record incorrect");
+            var record=Records.Shared.Get(StuntKind.FreeFall);Check(record.hasRound&&record.bestRoundScore==1350+physicalDart&&!record.hasMatch,"Free Fall local record incorrect");
             var positions=course.Obstacles.Select(o=>o.transform.position).ToArray();Run(game,"AdvanceRound");
             await Task.Delay(250);var next=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             Check((int)Get(next,"round")==2,"Next round did not carry score");

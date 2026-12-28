@@ -8,8 +8,8 @@ public static class CheckStuntMenuOrder
 {
     public static async Task<string> Main()
     {
-        StuntOnline.Shared.PromptHandled = true;
-        var selected = StuntMenu.SelectedStunt;
+        OnlineService.Shared.PromptHandled = true;
+        var selected = MainMenu.SelectedStunt;
         var load = SceneManager.LoadSceneAsync("MainMenu");
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(100);
@@ -20,7 +20,7 @@ public static class CheckStuntMenuOrder
             var cards = GameObject.Find("Stunt cards").transform;
             if (!cards.Cast<Transform>().Select(t => t.name).SequenceEqual(expected)) throw new Exception("Stunt card order is incorrect");
             cards.GetChild(i).GetComponentInChildren<UnityEngine.UI.Button>().onClick.Invoke();
-            if (StuntMenu.SelectedStunt != stunts[i]) throw new Exception("Card selected the wrong event: " + expected[i]);
+            if (MainMenu.SelectedStunt != stunts[i]) throw new Exception("Card selected the wrong event: " + expected[i]);
             await Task.Delay(30);
         }
         var restore = GameObject.Find("Stunt cards").transform.GetChild(Math.Max(0, Array.IndexOf(stunts, selected)));

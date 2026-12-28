@@ -12,21 +12,21 @@ public static class CheckAutomaticEjection
     public static async Task<string> Main()
     {
         var type=typeof(StuntManager);
-        var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
+        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
         var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-ejection-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
+        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
         int cases=0;
         async Task<StuntManager> Load(string name,int driver=0)
         {
             var load=SceneManager.LoadSceneAsync(name);while(!load.isDone)await Task.Delay(20);await Task.Delay(80);
             var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();game.enabled=false;
-            StuntTestAccess.Set(game, "selectedDriver", driver);type.GetMethod("SelectDriver",F).Invoke(game,null);
+            TestAccess.Set(game, "selectedDriver", driver);type.GetMethod("SelectDriver",F).Invoke(game,null);
             return game;
         }
-        object Get(StuntManager g,string field)=>StuntTestAccess.Get(g, field);
-        void Set(StuntManager g,string field,object value)=>StuntTestAccess.Set(g, field, value);
-        void Run(StuntManager g,string method,params object[] args)=>StuntTestAccess.Run(g, method, args);
+        object Get(StuntManager g,string field)=>TestAccess.Get(g, field);
+        void Set(StuntManager g,string field,object value)=>TestAccess.Set(g, field, value);
+        void Run(StuntManager g,string method,params object[] args)=>TestAccess.Run(g, method, args);
         void Phase(StuntManager g,string name){var p=type.GetField("phase",F);p.SetValue(g,Enum.Parse(p.FieldType,name));}
         void Check(bool pass,string message){if(!pass)throw new Exception(message);}
         void Place(StuntManager game,Vector3 position,Vector3 velocity)
@@ -52,9 +52,9 @@ public static class CheckAutomaticEjection
                 Check((bool)Get(game,"ejected")&&Get(game,"phase").ToString()=="Flying",scene+": crossing gate did not eject");
                 Check(Mathf.Abs((float)Get(game,"launchForce")-charge)<.04f,scene+": held charge not preserved");
                 Check(((Rigidbody)Get(game,"carBody")).linearVelocity.z>30,scene+": invisible gate stopped car");
-                int contacts=UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None).Length;
+                int contacts=UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None).Length;
                 Run(game,"KeepCarOnRunway");
-                Check(UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None).Length==contacts,scene+": gate ejected twice");
+                Check(UnityEngine.Object.FindObjectsByType<BoneContact>(FindObjectsSortMode.None).Length==contacts,scene+": gate ejected twice");
                 cases++;
             }
             foreach(string scene in new[]{"HighJump","LongJump"})

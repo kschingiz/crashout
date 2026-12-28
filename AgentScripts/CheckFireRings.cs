@@ -12,7 +12,7 @@ public static class CheckFireRings
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
-        var rims = (LineRenderer[])StuntTestAccess.Get(game, "ringRims");
+        var rims = (LineRenderer[])TestAccess.Get(game, "ringRims");
         void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
         Check(rims.Length == 11, "Expected all eleven fire rings");
         Physics.SyncTransforms();
@@ -68,8 +68,8 @@ public static class CheckFireRings
                 bodies.Add(body);
                 if (i == 4) continue;
                 int index = i;
-                var listener = probe.AddComponent<HighJumpImpactAudio>();
-                typeof(HighJumpImpactAudio).GetProperty("Contact", flags).SetValue(listener, (Action<Collision>)(collision =>
+                var listener = probe.AddComponent<CollisionRelay>();
+                typeof(CollisionRelay).GetProperty("Contact", flags).SetValue(listener, (Action<Collision>)(collision =>
                 {
                     if (collision.collider.transform.IsChildOf(first.transform.Find("Rim collision"))) hits[index] = true;
                 }));
