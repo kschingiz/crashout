@@ -16,17 +16,17 @@ public static class CheckStuntRecords
             Check(!records.Get(StuntMenu.Stunt.LongJump).hasRound, "Fresh install has a record");
             Check(records.Summary(StuntMenu.Stunt.LongJump) == "", "Empty record placeholder is visible");
             var changed = records.RecordRound(StuntMenu.Stunt.LongJump, 52.3f, 72.3f);
-            Check(changed == (StuntRecords.Change.Measurement | StuntRecords.Change.RoundScore), "Single-jump notification incorrect");
+            Check(changed.saved && changed.changes == (StuntRecords.Change.Measurement | StuntRecords.Change.RoundScore), "Single-jump notification incorrect");
             Check(!records.Get(StuntMenu.Stunt.LongJump).hasMatch, "Incomplete match saved as a match record");
             Check(!records.Summary(StuntMenu.Stunt.LongJump).Contains("3-ROUND"), "Missing match record is visible");
             records.RecordRound(StuntMenu.Stunt.LongJump, 43.2f, 63.2f);
             changed = records.RecordRound(StuntMenu.Stunt.LongJump, 48.1f, 68.1f, 203.6f);
-            Check(changed == StuntRecords.Change.MatchScore, "Final round incorrectly replaces best jump");
+            Check(changed.saved && changed.changes == StuntRecords.Change.MatchScore, "Final round incorrectly replaces best jump");
             var entry = new StuntRecords(path).Get(StuntMenu.Stunt.LongJump);
             Check(entry.hasRound && entry.hasMatch && entry.bestMeasurement == 52.3f && entry.bestRoundScore == 72.3f && entry.bestMatchScore == 203.6f,
                 "Distance, bonus-inclusive score or completed match did not persist");
-            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 52.3f, 72.3f, 203.6f) == StuntRecords.Change.None, "Tie announced as new best");
-            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 1f, 2f, 3f) == StuntRecords.Change.None, "Lower result replaced a record");
+            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 52.3f, 72.3f, 203.6f) == (StuntRecords.Change.None, true), "Tie announced as new best");
+            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 1f, 2f, 3f) == (StuntRecords.Change.None, true), "Lower result replaced a record");
             foreach (StuntMenu.Stunt stunt in Enum.GetValues(typeof(StuntMenu.Stunt)))
             {
                 if (stunt == StuntMenu.Stunt.LongJump) continue;
@@ -70,7 +70,7 @@ public static class CheckStuntRecords
             string blocker = Path.Combine(directory, "not-a-directory");
             File.WriteAllText(blocker, "existing file");
             records = new StuntRecords(Path.Combine(blocker, "records.json"));
-            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 20f, 20f) == StuntRecords.Change.None && !records.Get(StuntMenu.Stunt.LongJump).hasRound,
+            Check(records.RecordRound(StuntMenu.Stunt.LongJump, 20f, 20f) == (StuntRecords.Change.None, false) && !records.Get(StuntMenu.Stunt.LongJump).hasRound,
                 "Failed write reported a saved personal best");
             return "PASS: all six events, independent distance/points, final-match-only totals, reload persistence, ties/lower scores, invalid values, backup recovery, zero scores, and failed-write rollback";
         }

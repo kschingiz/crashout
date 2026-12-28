@@ -742,14 +742,6 @@ public sealed class StuntBowling : MonoBehaviour
             }
         }
 
-        if (LongJump)
-        {
-            settledTime = BodiesSettled(driver.Bodies) ? settledTime + Time.fixedDeltaTime : 0f;
-            if (settledTime >= SettleSeconds || ((Football || RingOfFire || Darts) && flightTime >= ShotTimeoutSeconds))
-                FinishShot();
-            return;
-        }
-
         bool pinsSettled = BodiesSettled(pins, !JumpEvent);
         settledTime = BodiesSettled(driver.Bodies) && pinsSettled ? settledTime + Time.fixedDeltaTime : 0f;
         if (settledTime >= SettleSeconds || (pinsSettled && Time.fixedTime >= landingDetector.LandedAt + MaxLandingWait) ||
@@ -808,7 +800,7 @@ public sealed class StuntBowling : MonoBehaviour
             totalScore += RoundPoints;
         }
         phase = Phase.Result;
-        var changes = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
+        var (changes, saved) = StuntRecords.Shared.RecordRound(RecordStunt, jumpMetres,
             Mathf.Round((totalScore - previousScore) * 10f) / 10f, MatchFinished ? totalScore : null);
         // Initial guest setup can complete during the round, without changing who is playing.
         if (onlineRoundPlayer == null && onlineIdentityVersion == StuntOnline.Shared.IdentityVersion)
@@ -819,8 +811,8 @@ public sealed class StuntBowling : MonoBehaviour
         var submission = StuntOnline.Shared.SubmitRoundAsync(RecordStunt, Mathf.Round((totalScore - previousScore) * 10f) / 10f,
             jumpMetres, MatchFinished ? totalScore : null, onlineRoundPlayer, onlineMatchPlayer);
         if (!FreeFall && onlineRoundPlayer != null && onlineRoundPlayer == StuntOnline.Shared.PlayerId)
-            resultLeaderboard = new StuntLeaderboardPopup(StuntOnline.Shared, RecordStunt, onlineRoundPlayer, MatchFinished, submission);
-        recordNotice = changes == StuntRecords.Change.None ? null :
+            resultLeaderboard = new StuntLeaderboardPopup(StuntOnline.Shared, RecordStunt, onlineRoundPlayer, MatchFinished, submission, saved);
+        recordNotice = !saved ? "Couldn't save this result on your device." : changes == StuntRecords.Change.None ? null :
             (changes.HasFlag(StuntRecords.Change.Measurement) ? "NEW JUMP BEST!  " : "") +
             (changes.HasFlag(StuntRecords.Change.RoundScore) ? "NEW ROUND BEST!  " : "") +
             (changes.HasFlag(StuntRecords.Change.MatchScore) ? "NEW MATCH BEST!" : "");
@@ -1031,15 +1023,17 @@ public sealed class StuntBowling : MonoBehaviour
         if (CanAim && Input.GetKeyDown(KeyCode.Space)) Aim();
         else if (phase == Phase.Aiming && aimFinger == -1 && Input.GetKeyUp(KeyCode.Space)) ReleaseAim();
 
-        bool gas = Input.GetKey(KeyCode.W);
-        if (phase == Phase.Ready && (gas || stick.y > 0f)) phase = Phase.Driving;
-        if (phase == Phase.Driving || phase == Phase.Aiming)
-        {
-            throttle = Input.GetKey(KeyCode.S) ? -1f : gas ? 1f : Mathf.Max(0f, stick.y);
-            float keyboardSteer = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
-            steering = Mathf.Clamp(stick.x + keyboardSteer, -1f, 1f);
-        }
+        float drive = Input.GetKey(KeyCode.S) ? -1f : Input.GetKey(KeyCode.W) ? 1f : Mathf.Max(0f, stick.y);
+        float turn = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
+        UpdateDriveInput(drive, turn);
+    }
 
+    void UpdateDriveInput(float drive, float keyboardSteer)
+    {
+        if (phase == Phase.Ready && drive != 0f) phase = Phase.Driving;
+        if (phase is not (Phase.Driving or Phase.Aiming)) return;
+        throttle = drive;
+        steering = Mathf.Clamp(stick.x + keyboardSteer, -1f, 1f);
     }
     void LateUpdate()
     {

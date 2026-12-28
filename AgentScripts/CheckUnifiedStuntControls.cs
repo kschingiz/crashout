@@ -40,6 +40,10 @@ public static class CheckUnifiedStuntControls
             Check(!arc.enabled, "Cancel restored flying vector");
             car.rotation = heading;
 
+            Phase("Ready"); Run("UpdateDriveInput", -1f, 0f);
+            Check(Field("phase").ToString() == "Driving" && (float)Field("throttle") == -1f,
+                "Reverse from the initial ready state was ignored");
+
             Phase("Driving"); Set("throttle", 1f); Set("stick", Vector2.zero);
             Check(Read("NitroActive"), "Forward throttle did not automatically enable boost");
             Run("FixedUpdate");

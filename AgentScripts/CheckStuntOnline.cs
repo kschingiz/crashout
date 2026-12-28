@@ -58,7 +58,7 @@ public static class CheckStuntOnline
             await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,guest,null);Check(fake.writes==3,"Ineligible match was submitted");
             await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==3,"Offline records uploaded retroactively");
             await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,guest,guest);Check(fake.writes==3,"Invalid score uploaded");
-            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3&&online.Message.Contains("local record"),"Failed upload did not retain local fallback");fake.fail=false;
+            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3&&online.Message=="Global score couldn't be sent.","Failed upload message missing or claims a local save");fake.fail=false;
             await online.SignOutAsync();Check(!online.IsSignedIn&&online.CanSubmit&&online.PlayerId!=guest&&online.IdentityVersion>version,"Sign-out did not switch to a guest");
             await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3,"Score crossed identities");
             fake.waitForCancel=true;var login=online.SignInAsync();online.CancelSignIn();Check(!await login&&!online.IsSignedIn&&online.CanSubmit,"Canceled login disabled guest submissions");fake.waitForCancel=false;

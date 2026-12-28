@@ -46,7 +46,7 @@ public sealed class StuntRecords
 
     public Entry Get(StuntMenu.Stunt stunt) => data.entries.Find(entry => entry.stunt == stunt.ToString());
 
-    public Change RecordRound(StuntMenu.Stunt stunt, float measurement, float roundScore, float? matchScore = null)
+    public (Change changes, bool saved) RecordRound(StuntMenu.Stunt stunt, float measurement, float roundScore, float? matchScore = null)
     {
         if (!Enum.IsDefined(typeof(StuntMenu.Stunt), stunt) || !Valid(measurement) || !Valid(roundScore) ||
             (matchScore.HasValue && !Valid(matchScore.Value)))
@@ -74,11 +74,11 @@ public sealed class StuntRecords
         }
         entry.hasRound = true;
         entry.hasMatch |= matchScore.HasValue;
-        if (index >= 0 && entry.Equals(previous)) return Change.None;
+        if (index >= 0 && entry.Equals(previous)) return (Change.None, true);
         if (index < 0) data.entries.Add(entry); else data.entries[index] = entry;
-        if (Save()) return changes;
+        if (Save()) return (changes, true);
         if (index < 0) data.entries.RemoveAt(data.entries.Count - 1); else data.entries[index] = previous;
-        return Change.None;
+        return (Change.None, false);
     }
 
     static bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;

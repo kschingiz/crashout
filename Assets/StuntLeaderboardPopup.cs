@@ -10,6 +10,7 @@ public sealed class StuntLeaderboardPopup
     int request;
     public readonly StuntMenu.Stunt Stunt;
     public readonly bool MatchFinished;
+    public readonly bool LocalRecordSaved;
     public bool Visible = true;
     public bool Loading { get; private set; }
     public bool SubmissionFailed { get; private set; }
@@ -20,9 +21,10 @@ public sealed class StuntLeaderboardPopup
     public StuntLeaderboardRow Player => Page?.rows.Find(row => row.playerId == playerId);
     public float PreferredHeight => 390f;
     public bool Measurement => Tab == 0 && StuntOnline.HasMeasurement(Stunt);
-    public StuntLeaderboardPopup(StuntOnline online, StuntMenu.Stunt stunt, string playerId, bool matchFinished, Task<bool> submission)
+    public StuntLeaderboardPopup(StuntOnline online, StuntMenu.Stunt stunt, string playerId, bool matchFinished, Task<bool> submission, bool localRecordSaved = true)
     {
         this.online = online; Stunt = stunt; this.playerId = playerId; MatchFinished = matchFinished; this.submission = submission;
+        LocalRecordSaved = localRecordSaved;
         _ = LoadAsync();
     }
     public void SelectTab(int tab)

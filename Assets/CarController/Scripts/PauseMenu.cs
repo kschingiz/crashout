@@ -36,8 +36,16 @@ namespace GameMenu
 
         public void Restart()
         {
-            SceneManager.LoadScene("Game");
             Time.timeScale = 1;
+            var scene = SceneManager.GetActiveScene();
+#if UNITY_EDITOR
+            if (scene.buildIndex < 0)
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(scene.path, new LoadSceneParameters(LoadSceneMode.Single));
+                return;
+            }
+#endif
+            SceneManager.LoadScene(scene.name);
         }
 
         private void PauseAllAudio()

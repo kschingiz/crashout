@@ -248,7 +248,8 @@ public sealed class BowlingHud : MonoBehaviour
                 y += rowHeight;
             }
         }
-        string notice = popup.SubmissionFailed ? "Upload failed. Your local record is saved." :
+        string notice = !popup.LocalRecordSaved ? "Couldn't save this result on your device." :
+            popup.SubmissionFailed ? "Upload failed. Your local record is saved." :
             popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." :
             !popup.Loading && popup.Error == null && popup.Player == null ? "No global record yet." : null;
         if (notice != null) GUI.Label(new Rect(x, area.yMax - 65f, width, 25f), notice, recordMessage);
@@ -286,10 +287,10 @@ public sealed class BowlingHud : MonoBehaviour
 
     public void DrawRecords(Vector2 center, string records, string notice)
     {
-        if (string.IsNullOrEmpty(records)) return;
+        if (string.IsNullOrEmpty(records) && string.IsNullOrEmpty(notice)) return;
         Rect rect = new(center.x - 127f, center.y + 102f, 254f, 78f);
         Panel(rect);
-        GUI.Label(new Rect(rect.x + 8f, rect.y + 5f, rect.width - 16f, 40f), records, caption);
+        GUI.Label(new Rect(rect.x + 8f, rect.y + 5f, rect.width - 16f, 40f), string.IsNullOrEmpty(records) ? "PERSONAL BESTS" : records, caption);
         GUI.Label(new Rect(rect.x + 8f, rect.y + 41f, rect.width - 16f, 32f), notice ?? "PERSONAL BESTS", recordMessage);
     }
 

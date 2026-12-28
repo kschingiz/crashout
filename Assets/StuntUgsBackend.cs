@@ -16,7 +16,8 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
     readonly SemaphoreSlim gate = new(1, 1);
     bool initialized;
     public StuntUgsBackend(string environment) => this.environment = environment;
-    public string PlayerId => initialized && AuthenticationService.Instance.IsAuthorized ? AuthenticationService.Instance.PlayerId : null;
+    // An expired access token does not change the cached player identity.
+    public string PlayerId => initialized ? AuthenticationService.Instance.PlayerId : null;
     public bool IsLinked => PlayerId != null && !string.IsNullOrEmpty(AuthenticationService.Instance.PlayerInfo?.GetUnityId());
     public string PlayerName => initialized ? AuthenticationService.Instance.PlayerName ?? StuntOnline.GuestName : StuntOnline.GuestName;
     async Task InitializeAsync()
@@ -150,6 +151,7 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
+            await EnsureSessionAsync();
             if (PlayerId == null || PlayerId != playerId) throw new OperationCanceledException();
             var page = new StuntLeaderboardPage();
             try
@@ -168,7 +170,8 @@ public sealed class StuntUgsBackend : IStuntOnlineBackend
         await gate.WaitAsync();
         try
         {
-            if (PlayerId == null || PlayerId != playerId) return;
+            await EnsureSessionAsync();
+            if (PlayerId == null || PlayerId != playerId) throw new OperationCanceledException();
             await LeaderboardsService.Instance.AddPlayerScoreAsync(board, score);
         }
         finally { gate.Release(); }

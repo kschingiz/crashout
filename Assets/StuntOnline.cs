@@ -177,12 +177,13 @@ public sealed class StuntOnline
                 player = around.rows.Find(row => row.playerId == playerId);
             }
             if (!CanSubmit || PlayerId != playerId) return null;
-            if (player == null || player.rank <= 5) return top;
+            if (player == null || player.rank <= 5) { Message = ""; return top; }
             int count = Math.Min(7, Math.Max(0, top.total - 3));
             int first = Math.Max(4, Math.Min(player.rank - 3, top.total - count + 1));
             var nearby = await backend.ReadAsync(board, first - 1, count);
             if (!CanSubmit || PlayerId != playerId) return null;
             top.rows.RemoveAll(row => row.rank > 3);
+            Message = "";
             Debug.Log("[Online] Personal leaderboard loaded.");
             return CombinePersonal(top, nearby);
         }
@@ -201,6 +202,6 @@ public sealed class StuntOnline
             Message = "Global score submitted."; Debug.Log("[Online] Round score submission completed.");
             return true;
         }
-        catch { Message = "Global score couldn't be sent. Your local record is saved."; return false; }
+        catch { Message = "Global score couldn't be sent."; return false; }
     }
 }
