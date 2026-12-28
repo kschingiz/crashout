@@ -55,3 +55,5 @@ Ring of Fire uses velocity-following framing only while airborne. Landing, splas
 Ring structures are explicitly excluded from camera sweeps and ground-clearance probes, so passing a hoop cannot lift or push the camera. This exclusion only affects camera queries; all rim/support colliders remain solid for the ragdoll. Landing decks and other ground geometry remain part of camera collision resolution.
 
 Ring of Fire adds fresh bounded offsets at the start of each round: lateral drift up to 9 m while keeping the ballistic heights and forward spacing unchanged. Lateral drift changes gradually over groups of hoops, the first hoop remains close to the launch line, and the last hoop moves back toward the unchanged bullseye. Hoops stay stationary after initialization, and supports/colliders move with them.
+
+Ring of Fire automatic fence ejection uses zero charge. Holding charge at the fence preserves the actual accumulated charge; driving into it without charging no longer grants the full-height arc.

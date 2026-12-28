@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 public static class CheckRingRevamp
 {
-    static bool driveFromStart;
+    static bool driveFromStart, unchargedDrive;
     const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     static T Read<T>(object owner, string name) => (T)(owner.GetType().GetProperty(name, F)?.GetValue(owner) ?? owner.GetType().GetField(name, F).GetValue(owner));
     static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, F).Invoke(owner, args);
@@ -122,7 +122,8 @@ public static class CheckRingRevamp
             {
                 car.constraints = (RigidbodyConstraints)TestAccess.Get(game, "drivingConstraints");
                 var phase = game.GetType().GetField("phase", F);
-                phase.SetValue(game, Enum.Parse(phase.FieldType, "Driving"));
+                phase.SetValue(game, Enum.Parse(phase.FieldType, unchargedDrive ? "Driving" : "Aiming"));
+                TestAccess.Set(game, "aimStartedAt", Time.unscaledTime - 2f);
                 TestAccess.Set(game, "throttle", 1f);
                 for (int step = 0; step < 1200 && !(bool)TestAccess.Get(game, "IsFlying"); step++)
                 {
@@ -170,7 +171,7 @@ public static class CheckRingRevamp
                 Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
                 TestAccess.Run(game, "Follow", false);
                 Vector3 cameraOffset = ((Camera)TestAccess.Get(game, "cam")).transform.position - Chest(game).position;
-                if (ticks > 50 && !(bool)TestAccess.Get(game, "HasLanded"))
+                if (ticks > 50 && !(bool)TestAccess.Get(game, "HasLanded") && !(bool)TestAccess.Get(game, "HasSplash"))
                 {
                     float shift = Vector3.Distance(previousCameraOffset, cameraOffset);
                     largestCameraShift = Mathf.Max(largestCameraShift, shift);
@@ -186,6 +187,7 @@ public static class CheckRingRevamp
                     if (!capturedLanding) { Capture(camera, "/tmp/crashout-ring-landing.png"); capturedLanding = true; }
                 }
                 maxHeight = Mathf.Max(maxHeight, chest.y);
+                if (unchargedDrive && (bool)TestAccess.Get(game, "HasSplash")) break;
                 if (ticks == 150 || ticks == 340)
                 {
                     Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
@@ -198,6 +200,12 @@ public static class CheckRingRevamp
             Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-ring-result-camera.png");
             var hud = Call(game, "CaptureHud", true);
             float distance = Vector2.Distance(new Vector2(((Vector3)TestAccess.Get(game, "LandingPoint")).x, ((Vector3)TestAccess.Get(game, "LandingPoint")).z), new Vector2(target.position.x, target.position.z));
+            if (unchargedDrive)
+            {
+                Check((float)TestAccess.Get(game, "launchForce") == 0f, "Uncharged auto eject supplied free charge");
+                Check(maxHeight < 80f && Read<int>(hud, "RingHits") < 14, "Uncharged auto eject can still clear the full course");
+                return $"PASS: automatic ejection uses 0% charge; peak {maxHeight:F1}m, rings {Read<int>(hud, "RingHits")}/14; charging is required for the high course";
+            }
             Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");
             Check(Read<int>(hud, "TargetBonus") > 0 && (bool)TestAccess.Get(game, "HasLanded"), $"Reference flight missed the landing target: first landing {TestAccess.Get(game, "LandingPoint")}, distance {distance:F1}m");
             Check(!(bool)TestAccess.Get(game, "IsFlying"), "Reference flight did not settle into results");
@@ -211,6 +219,13 @@ public static class CheckRingRevamp
             SceneManager.LoadScene("MainMenu");
         }
     }
+    public static async Task<string> AutoEject()
+    {
+        driveFromStart = unchargedDrive = true;
+        try { return await Flight(); }
+        finally { driveFromStart = unchargedDrive = false; }
+    }
+
     public static async Task<string> Driving()
     {
         driveFromStart = true;

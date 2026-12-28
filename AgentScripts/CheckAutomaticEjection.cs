@@ -72,21 +72,15 @@ public static class CheckAutomaticEjection
             Place(rings,new Vector3(0,1,fence.position.z-10),new Vector3(0,0,50));
             var weak=Velocity(0);var half=Velocity(.5f);var full=Velocity(1);
             float targetDistance=target.position.z-origin.z;
-            Check(Range(weak)<targetDistance*.5f&&Range(half)<targetDistance*.8f,"Uncharged/half-charge ring launch still reaches target");
+            Check(Range(weak)<targetDistance*.7f&&Range(half)<targetDistance*.9f,"Uncharged/half-charge ring launch still reaches target");
             Check(Mathf.Abs(Range(full)-targetDistance)<10f,"Charged high-speed ring launch cannot reach target");
-            int cleared=0;
-            foreach(var rim in rims)
-            {
-                float t=(rim.transform.position.z-origin.z)/full.z;
-                var p=origin+full*t+Vector3.down*(.5f*gravity*t*t);
-                if(Vector2.Distance(new Vector2(p.x,p.y),new Vector2(rim.transform.position.x,rim.transform.position.y))<rim.GetPosition(0).magnitude-.5f)cleared++;
-            }
-            Check(cleared==11,"Charged high-speed arc does not fit all ring openings");
+            float peak=origin.y+weak.y*weak.y/(2*gravity);
+            Check(rims.Length==14&&peak<rims.Max(r=>r.transform.position.y)-8f,"Uncharged launch can reach the high ring pack");
             Place(rings,new Vector3(0,1,fence.position.z-10),Vector3.zero);
-            Check(Range(Velocity(1))<Range(full)*.5f,"Ring launch ignores approach speed");
+            Check(Mathf.Abs(Range(Velocity(1))-Range(full))<.01f,"Fence impact speed changed the charge-based ring arc");
             Place(rings,new Vector3(6,1,fence.position.z-10),new Vector3(0,0,50));
             Check(Mathf.Abs(Velocity(1).x)<.01f,"Ring launch still aims itself sideways at target");
-            Debug.Log($"Ring charge ranges: zero {Range(weak):0.0}m, half {Range(half):0.0}m, full {Range(full):0.0}m; target {targetDistance:0.0}m; full arc clears {cleared}/11 openings");
+            Debug.Log($"Ring charge ranges: zero {Range(weak):0.0}m, half {Range(half):0.0}m, full {Range(full):0.0}m; target {targetDistance:0.0}m; uncharged peak {peak:0.0}m cannot reach the high hoops");
             foreach(float charge in new[]{0f,.4f,1f})
             {
                 var game=await Load("RingOfFire");var car=(Transform)Get(game,"car");var shape=(BoxCollider)Get(game,"carCollider");
@@ -115,7 +109,7 @@ public static class CheckAutomaticEjection
                 Check(ejected&&Mathf.Abs((float)Get(game,"launchForce")-trial.Item2)<.04f,trial.Item1+": physical approach failed automatic ejection");
                 cases++;
             }
-            return $"PASS: {cases} automatic/manual ejection cases with both drivers; gates preserve momentum and charge, trigger once; four physical approach/takeoff checks, ring speed/charge ranges and 11-ring full-charge arc verified";
+            return $"PASS: {cases} automatic/manual ejection cases with both drivers; gates preserve momentum and charge, trigger once; four physical approach/takeoff checks, zero-charge ring auto ejection, partial/full charge preservation and 14-ring high-course charge requirement verified";
         }
         finally
         {

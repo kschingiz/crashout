@@ -16,7 +16,7 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     internal override Transform CameraIgnoredObstacles => ringRims[0].transform.parent;
     internal override Collider LandingSurface => landingDeck;
     public override StuntKind Kind => StuntKind.RingOfFire;
-    internal override float AutoEjectForce => 1f;
+    internal override float AutoEjectForce => 0f;
     internal override float MaxRagdollSpeed => 75f;
     internal override Action StabilizeImpact => Stabilize;
     protected override int BonusPoints => RingBonus + targetBonus;
