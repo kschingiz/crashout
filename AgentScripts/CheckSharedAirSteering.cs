@@ -33,13 +33,7 @@ public static class CheckSharedAirSteering
                     await Task.Delay(100);
                     var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
                     game.enabled = false;
-                    if (scene == "FreeFall")
-                    {
-                        var phase = game.GetType().GetField("phase", F);
-                        phase.SetValue(game, Enum.Parse(phase.FieldType, "Flying"));
-                        TestAccess.Run(game, "CountdownCompleted");
-                    }
-                    else TestAccess.Run(game, "Launch", 1f);
+                    TestAccess.Run(game, "Launch", 1f);
                     var rig = TestAccess.Get(game, "driver");
                     var bodies = ((IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig)).Cast<Rigidbody>().ToArray();
                     var chest = (Rigidbody)rig.GetType().GetProperty("ChestBody").GetValue(rig);

@@ -1,6 +1,6 @@
 # Global leaderboards: configuration still required
 
-The release menu contains six stunts. Free Fall remains in source as a deferred prototype, but is absent from the menu, Android/Web build scripts, and release build scenes.
+The release menu contains six production stunts. Normal Android/Web builds exclude Free Fall. The separate Free Fall Demo APK includes its prototype scene and adds a demo button in stunt selection; its scores remain local and do not use UGS leaderboards.
 
 ## Guest-only release
 

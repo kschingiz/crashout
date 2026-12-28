@@ -104,7 +104,7 @@ public sealed class StuntManager : MonoBehaviour
         }
         stunt.PositionVehicle(car);
         arc.enabled = false;
-        harborWater = WaterSplash.PrepareSurface(!stunt.UsesCar);
+        harborWater = WaterSplash.PrepareSurface(stunt.Kind == StuntKind.FreeFall);
         rigs = new DriverRig[driverModels.Length];
         SelectDriver();
         gameAudio = new GameAudio(gameObject, selectedDriver == 1);
@@ -235,6 +235,12 @@ public sealed class StuntManager : MonoBehaviour
         return false;
     }
 
+    internal void SetAirSteeringReference(Vector3 heading, float speed)
+    {
+        airSteering = new AirSteering(driver, heading);
+        airSteering.SetForwardSpeed(speed);
+    }
+
     bool CanAirSteer => !menuOpen && !waterSplash && phase == RoundPhase.Flying && !HasLanded && Event.AllowsAirInput;
 
     void FixedUpdate()
@@ -253,7 +259,7 @@ public sealed class StuntManager : MonoBehaviour
         if (phase != RoundPhase.Flying) return;
         if (waterSplash) { UpdateShot(); return; }
         if (CanAirSteer) airSteering.Apply(stick);
-        if (Event.UsesCar)
+        if (!Event.AppliesCustomGravity)
         {
             foreach (Rigidbody body in driver.Bodies)
                 if (!body.IsSleeping()) body.AddForce(FlightGravity, ForceMode.Acceleration);
@@ -495,7 +501,7 @@ public sealed class StuntManager : MonoBehaviour
         bool flightPath = ejected && Event.FlightPathCamera && phase == RoundPhase.Flying && !HasLanded && !waterSplash;
         gameplayCamera.Follow(new GameplayCamera.Frame
         {
-            Flying = ejected, FreeFall = !Event.UsesCar, JumpEvent = !Event.SmoothFlightCamera, DistanceCourse = Event.DistanceCamera, TookOff = tookOff,
+            Flying = ejected, FreeFall = Event.FreeFallCamera, JumpEvent = !Event.SmoothFlightCamera, DistanceCourse = Event.DistanceCamera, TookOff = tookOff,
             CarSpeed = carSpeed, Focus = ejected ? driver.Chest.position : car.position + Vector3.up,
             FlightPath = flightPath,
             Heading = ejected ? (flightPath ? driver.ChestBody.linearVelocity.normalized : flightHeading) : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,

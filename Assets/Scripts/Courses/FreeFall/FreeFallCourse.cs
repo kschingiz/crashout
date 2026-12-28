@@ -6,16 +6,23 @@ public sealed class FreeFallCourse : MonoBehaviour
 {
     [SerializeField] GameObject ringPrefab, dartPrefab, cratePrefab;
     [SerializeField] Transform target;
+    [SerializeField] Collider[] launchSurfaces;
+    [SerializeField] BoxCollider landingDeck;
+    [SerializeField] FreeFallObstacle[] launchRings;
     readonly List<FreeFallObstacle> obstacles = new();
     readonly HashSet<Rigidbody> player = new();
     Action<Collider> ignore;
     Action<string, int> awarded;
     public const float RoundSeconds = 60f, FallSpeed = 38f;
     public const float SpawnHeight = RoundSeconds * FallSpeed;
-    public const float ObjectHalfSize = 8f, FlightHalfSize = 14f;
-    public const int Layers = 12;
+    public const float ObjectHalfSize = 20f, FlightHalfSize = 80f;
+    public const int Layers = 18;
     float totalMass;
-    public Vector3 SpawnPoint => target.position + new Vector3(12f, SpawnHeight, -12f);
+    public Vector3 SpawnPoint => new Vector3(0f, SpawnHeight + .8f, -32f);
+    public BoxCollider LandingDeck => landingDeck;
+    public bool Descending { get; private set; }
+    public float DescentTime { get; private set; }
+    public IReadOnlyList<FreeFallObstacle> LaunchRings => launchRings;
     public int BonusScore { get; private set; }
     public int LandingScore { get; private set; }
     public int Score => BonusScore + LandingScore;
@@ -31,26 +38,34 @@ public sealed class FreeFallCourse : MonoBehaviour
     {
         foreach (var body in bodies) { player.Add(body); totalMass += body.mass; }
         ignore = ignoreCollision; awarded = onAward;
+        foreach (var shape in launchSurfaces) ignore(shape);
+        Bounds landingArea = landingDeck.bounds;
+        landingArea.Expand(new Vector3(4f, 12f, 4f));
         foreach (var shape in FindObjectsByType<Collider>(FindObjectsSortMode.None))
         {
-            if (!shape.enabled || !shape.gameObject.activeInHierarchy || shape.attachedRigidbody) continue;
+            if (shape.attachedRigidbody || !shape.enabled || shape.bounds.max.y > landingDeck.bounds.max.y + 5f || !shape.bounds.Intersects(landingArea)) continue;
             var detector = shape.GetComponent<LandingDetector>() ?? shape.gameObject.AddComponent<LandingDetector>();
             detector.Bodies = bodies;
-            detector.OnLanded = () => { if (!Landed) Land(detector.LandingPoint); };
+            detector.OnLanded = () => Land(detector.LandingPoint);
         }
+        foreach (var ring in launchRings)
+        {
+            ring.Course = this;
+            _ = new FireRingCourse(new[] { ring.GetComponent<LineRenderer>() });
+        }
+        Notice = "CLEAR THE LAUNCH RINGS"; NoticeUntil = Time.time + 3f;
         // Build a bounded course once per round. Objects reveal ahead of the descent, with no spawn hitches on contact.
         var random = new System.Random(UnityEngine.Random.Range(1, int.MaxValue));
         bool[] rings = new bool[Layers];
         for (int i = 0; i < Layers / 2; i++) rings[i] = true;
         for (int i = rings.Length - 1; i > 0; i--) { int j = random.Next(i + 1); (rings[i], rings[j]) = (rings[j], rings[i]); }
+        Vector2 offset = Vector2.zero;
         for (int layer = 0; layer < Layers; layer++)
         {
-            float x = (float)random.NextDouble() * ObjectHalfSize * 2f - ObjectHalfSize;
-            float z = (float)random.NextDouble() * ObjectHalfSize * 2f - ObjectHalfSize;
-            float height = Mathf.Lerp(SpawnHeight - 90f, 140f, layer / (float)(Layers - 1));
-            Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(x, height, z));
-            Add(cratePrefab, new Vector3(Mathf.Clamp(x + (random.Next(2) == 0 ? -4f : 4f), -ObjectHalfSize, ObjectHalfSize), height - 45f,
-                Mathf.Clamp(z + (float)random.NextDouble() * 8f - 4f, -ObjectHalfSize, ObjectHalfSize)));
+            offset += new Vector2((float)random.NextDouble() * 20f - 10f, (float)random.NextDouble() * 20f - 10f);
+            offset = new Vector2(Mathf.Clamp(offset.x, -ObjectHalfSize, ObjectHalfSize), Mathf.Clamp(offset.y, -ObjectHalfSize, ObjectHalfSize));
+            float height = Mathf.Lerp(SpawnHeight - 150f, 240f, layer / (float)(Layers - 1));
+            Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(offset.x, height, offset.y));
         }
         void Add(GameObject prefab, Vector3 offset)
         {
@@ -85,8 +100,18 @@ public sealed class FreeFallCourse : MonoBehaviour
         obstacle.BreakApart();
         return true;
     }
-    internal void Step(Vector3 from, Vector3 to, IReadOnlyList<Rigidbody> bodies, bool airborne)
+    internal void Step(StuntManager game, Vector3 from, Vector3 to, IReadOnlyList<Rigidbody> bodies, bool airborne)
     {
+        foreach (var ring in launchRings) if (airborne) ring.CheckPassage(from, to);
+        float vertical = 0f;
+        foreach (var body in bodies) vertical += body.linearVelocity.y * body.mass / totalMass;
+        if (!Descending && vertical <= 0f)
+        {
+            Descending = true;
+            game.SetAirSteeringReference(Vector3.forward, 0f);
+            Notice = "STEER FOR RINGS & DARTBOARDS"; NoticeUntil = Time.time + 3f;
+        }
+        if (Descending && !Landed) DescentTime += Time.fixedDeltaTime;
         foreach (var obstacle in obstacles)
         {
             float below = to.y - obstacle.transform.position.y;
@@ -94,35 +119,22 @@ public sealed class FreeFallCourse : MonoBehaviour
             if (obstacle.gameObject.activeSelf != visible) obstacle.gameObject.SetActive(visible);
             if (visible && airborne) obstacle.CheckPassage(from, to);
         }
-        if (!airborne) return;
-        ConstrainFlight(to, bodies);
-        float vertical = 0f;
-        foreach (var body in bodies) vertical += body.linearVelocity.y * body.mass;
-        vertical /= totalMass;
+        if (!airborne)
+        {
+            foreach (var body in bodies) if (!body.IsSleeping()) body.AddForce(Physics.gravity, ForceMode.Acceleration);
+            return;
+        }
         float minimumY = -FallSpeed - Physics.gravity.y * Time.fixedDeltaTime;
-        float lift = Mathf.Max(0f, (minimumY - vertical) / Time.fixedDeltaTime);
+        float lift = Descending ? Mathf.Max(0f, (minimumY - vertical) / Time.fixedDeltaTime) : 0f;
         foreach (var body in bodies)
         {
             if (body.isKinematic) continue;
             // Shared vertical air resistance caps the mass-center speed without flattening the tumble.
             body.AddForce(Physics.gravity + Vector3.up * lift, ForceMode.Acceleration);
         }
-    }
-    void ConstrainFlight(Vector3 position, IReadOnlyList<Rigidbody> bodies)
-    {
-        Vector3 relative = position - target.position;
-        Vector3 shift = new Vector3(Mathf.Clamp(relative.x, -FlightHalfSize, FlightHalfSize) - relative.x, 0f,
-            Mathf.Clamp(relative.z, -FlightHalfSize, FlightHalfSize) - relative.z);
-        if (shift.sqrMagnitude == 0f) return;
-        foreach (var body in bodies)
+        if (Descending && to.y < target.position.y + 200f && Time.time > NoticeUntil)
         {
-            if (body.isKinematic) continue;
-            // Move the ragdoll as one group only at the boundary, preserving joint spacing.
-            body.position += shift;
-            Vector3 velocity = body.linearVelocity;
-            if (shift.x * velocity.x < 0f) velocity.x = 0f;
-            if (shift.z * velocity.z < 0f) velocity.z = 0f;
-            body.linearVelocity = velocity;
+            Notice = "LINE UP WITH THE BULLSEYE"; NoticeUntil = Time.time + .5f;
         }
     }
 

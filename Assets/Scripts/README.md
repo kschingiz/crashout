@@ -57,3 +57,11 @@ Ring structures are explicitly excluded from camera sweeps and ground-clearance 
 Ring of Fire adds fresh bounded offsets at the start of each round: lateral drift up to 9 m while keeping the ballistic heights and forward spacing unchanged. Lateral drift changes gradually over groups of hoops, the first hoop remains close to the launch line, and the last hoop moves back toward the unchanged bullseye. Hoops stay stationary after initialization, and supports/colliders move with them.
 
 Ring of Fire automatic fence ejection uses zero charge. Holding charge at the fence preserves the actual accumulated charge; driving into it without charging no longer grants the full-height arc.
+
+## Free Fall demo
+
+**Build → Rebuild Free Fall Demo** creates the elevated car ramp at 2,280 m, seven introductory fire hoops, and a separate ground-level bullseye deck. Each round builds 18 descent targets (nine rings and nine dartboards) with bounded random horizontal offsets; only nearby targets are active, and the last 240 m stay clear for landing. The launch deck is ignored by the ejected ragdoll so returning toward it cannot end the drop early. Only ground-level landing surfaces end the descent.
+
+At the apex, the shared chest-force steering resets its neutral forward speed and aligns with the downward camera. The camera blends into the descent view. The fall speed is capped at 38 m/s, the HUD shows elapsed descent time, and there is no timer that ends a still-airborne run. Full-flight checks currently measure about 66 seconds descending and 73 seconds from ejection to results.
+
+**Build → Build Free Fall Demo APK** includes the prototype scene and enables a **FREE FALL DEMO** button in stunt selection. The normal Android/Web release scene list and six production stunt cards remain unchanged; Free Fall has local records and does not submit to UGS leaderboards.

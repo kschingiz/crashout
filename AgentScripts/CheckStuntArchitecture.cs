@@ -29,7 +29,7 @@ public static class CheckStuntArchitecture
             StuntKind.RingOfFire => StuntRingOfFire.CalculateLaunch(charge, Vector3.forward),
             StuntKind.Football => StuntFootball.CalculateLaunch(charge, speed, Vector3.forward),
             StuntKind.Darts => StuntDarts.CalculateLaunch(origin, charge, speed, Vector3.forward, Physics.gravity, target),
-            StuntKind.FreeFall => StuntFreeFall.CalculateLaunch(),
+            StuntKind.FreeFall => StuntFreeFall.CalculateLaunch(charge, Vector3.forward),
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         Close(Launch(StuntKind.Bowling, 1, velocity), new Vector3(4, 6.25f, 36), "Bowling momentum");
@@ -38,7 +38,7 @@ public static class CheckStuntArchitecture
         Close(Launch(StuntKind.HighJump, 1, velocity), new Vector3(1, 23, 20.4f), "High Jump carry");
         Close(Launch(StuntKind.RingOfFire, 1, Vector3.forward * 50), new Vector3(0, 46f, 32f), "Ring full-speed arc");
         Close(Launch(StuntKind.RingOfFire, 0, Vector3.zero), new Vector3(0, 36f, 24f), "Stopped ring fence clearance");
-        Close(Launch(StuntKind.FreeFall, 0, Vector3.zero), Vector3.down * 38, "Free Fall speed");
+        Close(Launch(StuntKind.FreeFall, 0, Vector3.zero), new Vector3(0, 36, 24), "Free Fall uncharged ramp launch");
         Close(Launch(StuntKind.Darts, 0, velocity), new Vector3(0, 4.5f, 31.5f), "Darts weak charge");
         var chargedDart = Launch(StuntKind.Darts, 1, velocity);
         Check(float.IsFinite(chargedDart.y) && chargedDart.y > 4.5f && chargedDart.z == 37.5f, "Charged dart arc changed");

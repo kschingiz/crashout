@@ -38,7 +38,6 @@ public static class RoadBlockAuthoring
         var game = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<StuntManager>()).Single();
         var state = new SerializedObject(game);
         var floor = (BoxCollider)state.FindProperty("runwayFloor").objectReferenceValue;
-        bool freeFall = game.Event.Kind == StuntKind.FreeFall;
         var transforms = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
         var previous = scene.GetRootGameObjects().FirstOrDefault(g => g.name == RootName);
         if (previous) UnityEngine.Object.DestroyImmediate(previous);
@@ -56,23 +55,25 @@ public static class RoadBlockAuthoring
             landingDeck = (BoxCollider)new SerializedObject(game.Event).FindProperty("landingDeck").objectReferenceValue;
             if (landingDeck) surfaces.Add(landingDeck);
         }
-        if (!freeFall)
+        else if (game.Event is StuntFreeFall)
         {
-            var approach = transforms.FirstOrDefault(t => t && t.name == "Downhill approach");
-            if (approach)
-            {
-                ResizeWidth(approach, 28f);
-                surfaces.AddRange(approach.GetComponentsInChildren<Collider>());
-            }
-            var kicker = transforms.FirstOrDefault(t => t && t.name == "Steel kicker");
-            if (kicker)
-            {
-                ResizeWidth(kicker, 28f);
-                surfaces.AddRange(kicker.GetComponentsInChildren<Collider>());
-            }
-            var fence = (Transform)state.FindProperty("fence").objectReferenceValue;
-            ResizeWidth(fence, ApproachHalfWidth * 2f);
+            landingDeck = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<FreeFallCourse>()).Single().LandingDeck;
+            if (landingDeck) surfaces.Add(landingDeck);
         }
+        var approach = transforms.FirstOrDefault(t => t && t.name == "Downhill approach");
+        if (approach)
+        {
+            ResizeWidth(approach, 28f);
+            surfaces.AddRange(approach.GetComponentsInChildren<Collider>());
+        }
+        var kicker = transforms.FirstOrDefault(t => t && t.name == "Steel kicker");
+        if (kicker)
+        {
+            ResizeWidth(kicker, 28f);
+            surfaces.AddRange(kicker.GetComponentsInChildren<Collider>());
+        }
+        var fence = (Transform)state.FindProperty("fence").objectReferenceValue;
+        ResizeWidth(fence, ApproachHalfWidth * 2f);
         Physics.SyncTransforms();
         Bounds floorBounds = floor.bounds;
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -94,7 +95,7 @@ public static class RoadBlockAuthoring
                 { point = hit.point; normal = hit.normal; }
             return (point, normal);
         }
-        void Row(string name, Vector2 from, Vector2 to)
+        void Row(string name, Vector2 from, Vector2 to, Collider deckSurface = null)
         {
             var row = new GameObject(name).transform;
             row.SetParent(root.transform, false);
@@ -106,6 +107,12 @@ public static class RoadBlockAuthoring
             {
                 Vector2 position = Vector2.Lerp(from, to, (i + .5f) / count);
                 var (point, normal) = Surface(position.x, position.y);
+                if (deckSurface)
+                {
+                    var ray = new Ray(new Vector3(position.x, deckSurface.bounds.max.y + 20f, position.y), Vector3.down);
+                    if (!deckSurface.Raycast(ray, out RaycastHit deckHit, 40f)) throw new InvalidOperationException("Landing barrier is outside its deck.");
+                    point = deckHit.point; normal = deckHit.normal;
+                }
                 var block = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 block.name = "Concrete road block " + (i + 1);
                 block.transform.SetParent(row, false);
@@ -117,16 +124,6 @@ public static class RoadBlockAuthoring
             }
         }
         float edge = ApproachHalfWidth + BlockThickness * .5f;
-        if (freeFall)
-        {
-            float x = floorBounds.extents.x - BlockThickness * .5f;
-            float min = floorBounds.min.z + BlockThickness * .5f, max = floorBounds.max.z - BlockThickness * .5f;
-            Row("Left landing-deck boundary", new(-x, min), new(-x, max));
-            Row("Right landing-deck boundary", new(x, min), new(x, max));
-            Row("Rear landing-deck boundary", new(-x, min), new(x, min));
-            Row("Front landing-deck boundary", new(-x, max), new(x, max));
-            return;
-        }
         var limit = (Transform)state.FindProperty("backLimit").objectReferenceValue;
         float rear = limit.position.z - 2.5f;
         float end = retainBackstop ? backstop.GetComponent<Collider>().bounds.min.z : floorBounds.max.z - BlockThickness * .5f;
@@ -146,10 +143,10 @@ public static class RoadBlockAuthoring
             Bounds deck = landingDeck.bounds;
             float left = deck.min.x + BlockThickness * .5f, right = deck.max.x - BlockThickness * .5f;
             float back = deck.min.z + BlockThickness * .5f, front = deck.max.z - BlockThickness * .5f;
-            Row("Left landing-deck boundary", new(left, back), new(left, front));
-            Row("Right landing-deck boundary", new(right, back), new(right, front));
-            Row("Rear landing-deck boundary", new(left, back), new(right, back));
-            Row("Front landing-deck boundary", new(left, front), new(right, front));
+            Row("Left landing-deck boundary", new(left, back), new(left, front), landingDeck);
+            Row("Right landing-deck boundary", new(right, back), new(right, front), landingDeck);
+            Row("Rear landing-deck boundary", new(left, back), new(right, back), landingDeck);
+            Row("Front landing-deck boundary", new(left, front), new(right, front), landingDeck);
         }
     }
 

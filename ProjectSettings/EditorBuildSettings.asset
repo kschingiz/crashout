@@ -29,5 +29,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Football.unity
     guid: ba0ad4b56dc777d158dd980d3106f7a2
+  - enabled: 1
+    path: Assets/FreeFall.unity
+    guid: 49028a31238235be4a56c15ab52bb7b5
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

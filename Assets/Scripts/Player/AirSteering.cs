@@ -4,7 +4,7 @@ internal sealed class AirSteering
 {
     readonly DriverRig driver;
     readonly Vector3 forward, side;
-    readonly float forwardSpeed;
+    float forwardSpeed;
 
     public AirSteering(DriverRig driver, Vector3 heading)
     {
@@ -20,6 +20,8 @@ internal sealed class AirSteering
         foreach (var body in driver.Bodies) velocity += body.linearVelocity * body.mass;
         return velocity / driver.TotalMass;
     }
+
+    public void SetForwardSpeed(float speed) => forwardSpeed = speed;
 
     public void Apply(Vector2 input)
     {

@@ -12,6 +12,8 @@ public abstract class StuntEvent : MonoBehaviour
     internal virtual bool FlightPathCamera => false;
     internal virtual Collider LandingSurface => Game.Floor;
     internal virtual bool UsesCar => true;
+    internal virtual bool FreeFallCamera => !UsesCar;
+    internal virtual bool AppliesCustomGravity => !UsesCar;
     internal virtual bool UsesRamp => false;
     internal virtual float RampLipZ => float.PositiveInfinity;
     internal virtual float AutoEjectForce => .5f;

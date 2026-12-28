@@ -41,7 +41,7 @@ public static class CheckRoadBlocks
                     var right = root.transform.Find("Right approach boundary").GetComponentsInChildren<Renderer>();
                     Check(left.All(r => Mathf.Abs(r.bounds.max.x + 12f) < .06f) && right.All(r => Mathf.Abs(r.bounds.min.x - 12f) < .06f), kind + ": visible approach edges are not 24 m apart");
                 }
-                else Check(root.transform.childCount == 4, "Free Fall deck is not enclosed on four sides");
+                else Check(root.transform.childCount == 8, "Free Fall launch and landing boundaries are incomplete");
                 blocks += shapes.Length;
             }
             return "PASS: seven scenes, " + blocks + " visible solid prefab blocks, 24 m approaches, concrete impact labels, static batching, no obsolete side walls, enclosed Free Fall deck";

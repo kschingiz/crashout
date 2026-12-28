@@ -1,141 +1,224 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public static class CheckFreeFall
 {
-    public static async Task<string> BothDrivers()
+    static bool driveFromStart;
+    const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    static void Check(bool value, string message) { if (!value) throw new Exception(message); }
+    static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, F).Invoke(owner, args);
+    static Rigidbody[] Bodies(StuntManager game) => ((IEnumerable)TestAccess.Get(game, "driver").GetType().GetProperty("Bodies").GetValue(TestAccess.Get(game, "driver"))).Cast<Rigidbody>().ToArray();
+    static Rigidbody Chest(StuntManager game) => (Rigidbody)TestAccess.Get(game, "driver").GetType().GetProperty("ChestBody").GetValue(TestAccess.Get(game, "driver"));
+    static async Task<StuntManager> Load()
     {
-        int previous=PlayerPrefs.GetInt(VehicleLoadout.DriverKey,-1);
-        try { for(int i=0;i<2;i++){PlayerPrefs.SetInt(VehicleLoadout.DriverKey,i);await Main();}return "PASS: complete Free Fall checks with both characters"; }
-        finally { if(previous<0)PlayerPrefs.DeleteKey(VehicleLoadout.DriverKey);else PlayerPrefs.SetInt(VehicleLoadout.DriverKey,previous); }
+        var load = SceneManager.LoadSceneAsync("FreeFall");
+        while (!load.isDone) await Task.Delay(20);
+        await Task.Delay(100);
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+        game.enabled = false;
+        return game;
     }
-    public static async Task<string> NaturalDrop()
+    static void EdgeLaunch(StuntManager game)
     {
-        EditorApplication.isPaused=false;
-        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
-        string folder=Path.Combine(Path.GetTempPath(),"crashout-natural-fall-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
-        try
+        var car = (Rigidbody)TestAccess.Get(game, "carBody");
+        if (driveFromStart)
         {
-            var load=SceneManager.LoadSceneAsync("FreeFall");while(!load.isDone)await Task.Delay(20);await Task.Delay(100);
-            var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var type=typeof(StuntManager);
-            TestAccess.Set(game, "goAt", Time.unscaledTime-1f);
-            var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(TestAccess.Get(game, "phase").ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
-            var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
-            if(TestAccess.Get(game, "phase").ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
-            if(course.Obstacles.Count!=FreeFallCourse.Layers*2)throw new Exception("Obstacle count grew during the descent");
-            float elapsed=(float)TestAccess.Get(game, "flightTime");
-            if(elapsed<58f||elapsed>70f)throw new Exception("Descent duration outside minute-long range: "+elapsed);
-            return $"PASS: {elapsed:0.0}s game-time; natural minute-long descent reached ground and results in {timer.ElapsedMilliseconds/1000f:0.0}s; score {course.Score}, landing distance {course.LandingDistance:0.0}m; {course.Obstacles.Count} pooled obstacles";
+            car.constraints = (RigidbodyConstraints)TestAccess.Get(game, "drivingConstraints");
+            car.interpolation = RigidbodyInterpolation.None;
+            var phase = game.GetType().GetField("phase", F);
+            phase.SetValue(game, Enum.Parse(phase.FieldType, "Aiming"));
+            TestAccess.Set(game, "aimStartedAt", Time.unscaledTime - 2f);
+            TestAccess.Set(game, "throttle", 1f);
+            for (int step = 0; step < 1200 && TestAccess.Get(game, "phase").ToString() != "Flying"; step++)
+            {
+                TestAccess.Run(game, "FixedUpdate");
+                Physics.Simulate(Time.fixedDeltaTime);
+            }
+            Check(TestAccess.Get(game, "phase").ToString() == "Flying", "Car did not reach the ramp/ejection fence");
+            car.constraints = RigidbodyConstraints.FreezeAll;
+            return;
         }
-        finally{shared.SetValue(null,previous);if(Directory.Exists(folder))Directory.Delete(folder,true);}
+        car.constraints = RigidbodyConstraints.None;
+        car.interpolation = RigidbodyInterpolation.None;
+        car.position = new Vector3(0f, FreeFallCourse.SpawnHeight + 3.2f, 9f);
+        ((Transform)TestAccess.Get(game, "car")).position = car.position;
+        Physics.SyncTransforms();
+        TestAccess.Run(game, "Launch", 1f);
+        car.constraints = RigidbodyConstraints.FreezeAll;
     }
-    const BindingFlags F=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
     public static async Task<string> Main()
     {
-        EditorApplication.isPaused=false;
-        var shared=typeof(Records).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
-        string folder=Path.Combine(Path.GetTempPath(),"crashout-freefall-"+Guid.NewGuid().ToString("N"));
-        shared.SetValue(null,new Records(Path.Combine(folder,"records.json")));
-        var type=typeof(StuntManager);
-        void Check(bool value,string message){if(!value)throw new Exception(message);}
-        object Get(StuntManager g,string name)=>TestAccess.Get(g, name);
-        void Set(StuntManager g,string name,object value)=>TestAccess.Set(g, name, value);
-        void Run(StuntManager g,string method,params object[] args)=>TestAccess.Run(g, method, args);
-        string Phase(StuntManager g)=>Get(g,"phase").ToString();
+        var game = await Load();
         try
         {
-            var load=SceneManager.LoadSceneAsync("FreeFall");while(!load.isDone)await Task.Delay(20);await Task.Delay(200);
-            var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
-            var rig=Get(game,"driver");Check(rig!=null,"Free Fall did not initialize");
-            var bodies=((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig)).Cast<Rigidbody>().ToArray();
-            Check(bodies.All(b=>b.GetComponents<CollisionRelay>().Length==1),"Shared impact audio was not attached to Free Fall bodies");
-            var chest=(Rigidbody)rig.GetType().GetProperty("ChestBody").GetValue(rig);
-            var poseField=rig.GetType().GetField("previousPose",BindingFlags.Static|BindingFlags.NonPublic);
-            int startingPose=(int)poseField.GetValue(null);
-            Check(startingPose>=0&&startingPose<4,"Free Fall did not use the shared randomized launch poses");
-            Check(!((Transform)Get(game,"car")).gameObject.activeSelf,"Car is still visible/active");
-            Check(Phase(game)=="Countdown"&&bodies.All(b=>b.isKinematic),"Countdown does not hold skydiver");
-            Check(course.Obstacles.Count==FreeFallCourse.Layers*2&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Ring)==FreeFallCourse.Layers/2&&course.Obstacles.Count(o=>o.Kind==FreeFallObstacle.Type.Dartboard)==FreeFallCourse.Layers/2,"Unexpected randomized course");
-            Check(course.Obstacles.All(o=>Mathf.Abs(o.transform.position.x-course.TargetPoint.x)<=FreeFallCourse.ObjectHalfSize+.01f&&Mathf.Abs(o.transform.position.z-course.TargetPoint.z)<=FreeFallCourse.ObjectHalfSize+.01f),"Obstacle outside compact spawn box");
-            Set(game,"goAt",Time.unscaledTime-1);await Task.Delay(100);game.enabled=false;
-            Check(Phase(game)=="Flying"&&bodies.All(b=>!b.isKinematic),"Countdown did not start free fall");
-            foreach(var input in new[]{Vector2.right,Vector2.left,Vector2.up,Vector2.down})
+            var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            Check(((Transform)TestAccess.Get(game, "car")).gameObject.activeSelf && TestAccess.Get(game, "phase").ToString() == "Countdown", "Demo did not start with the car countdown");
+            Check(((BoxCollider)TestAccess.Get(game, "runwayFloor")).bounds.max.y >= 2280f, "Launch platform is too low for a minute of falling");
+            Check(course.LaunchRings.Count == 7 && course.LandingDeck.bounds.max.y < 1f, "Intro rings/ground landing deck are missing");
+            EdgeLaunch(game);
+            Check(course.Obstacles.Count == 18 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Ring) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Dartboard) == 9, "Descent does not have nine rings and nine dartboards");
+            Check(course.Obstacles.All(o => Mathf.Abs(o.transform.position.x - course.TargetPoint.x) <= 20.01f && Mathf.Abs(o.transform.position.z - course.TargetPoint.z) <= 20.01f), "Targets are outside steerable offsets");
+            Check(course.Obstacles.Min(o => o.transform.position.y) >= 239f && course.Obstacles.Max(o => o.transform.position.y) < FreeFallCourse.SpawnHeight - 100f, "No clear final approach or transition space");
+            foreach (var obstacle in course.LaunchRings.Concat(course.Obstacles.Where(o => o.Kind == FreeFallObstacle.Type.Ring)))
             {
-                var centerShift=new Vector3(course.TargetPoint.x-chest.position.x,0,course.TargetPoint.z-chest.position.z);
-                foreach(var b in bodies){b.position+=centerShift;b.linearVelocity=Vector3.down*FreeFallCourse.FallSpeed;}
-                Set(game,"previousChest",chest.position);
-                Set(game,"stick",input);
-                var pose=bodies.Select(b=>b.position).ToArray();
-                Run(game,"FixedUpdate");
-                Check(bodies.Where((b,i)=>(b.position-pose[i]).sqrMagnitude>.0001f).Count()==0,"Steering teleported the ragdoll instead of applying force");
-                for(int i=0;i<4;i++){Run(game,"FixedUpdate");await Task.Delay(25);}
-                var velocity=bodies.Aggregate(Vector3.zero,(sum,b)=>sum+b.linearVelocity*b.mass)/bodies.Sum(b=>b.mass);
-                Check(Vector2.Dot(new Vector2(velocity.x,velocity.z),input)>.1f,"Air steering failed for "+input);
+                var normal = obstacle.transform.forward;
+                int before = course.BonusScore;
+                Call(obstacle, "CheckPassage", obstacle.transform.position - normal, obstacle.transform.position + normal);
+                Call(obstacle, "CheckPassage", obstacle.transform.position - normal, obstacle.transform.position + normal);
+                Check(course.BonusScore == before + 250, "Ring pass failed or scored twice");
             }
-            foreach(var corner in new[]{new Vector2(30,30),new Vector2(-30,-30)})
-            {
-                var offset=course.TargetPoint+new Vector3(corner.x,chest.position.y-course.TargetPoint.y,corner.y)-chest.position;
-                foreach(var b in bodies){b.position+=offset;b.linearVelocity=new Vector3(corner.x,0,corner.y);}
-                var relative=bodies.Select(b=>b.position-chest.position).ToArray();Set(game,"previousChest",chest.position);Set(game,"stick",Vector2.zero);Run(game,"FixedUpdate");
-                Check(Mathf.Abs(chest.position.x-course.TargetPoint.x)<=FreeFallCourse.FlightHalfSize+.01f&&Mathf.Abs(chest.position.z-course.TargetPoint.z)<=FreeFallCourse.FlightHalfSize+.01f,"Flight bounds failed");
-                Check(bodies.Where((b,i)=>(b.position-chest.position-relative[i]).sqrMagnitude>.0001f).Count()==0,"Bounds tore apart joint spacing");
-            }
-            var ring=course.Obstacles.First(o=>o.Kind==FreeFallObstacle.Type.Ring);
-            ring.gameObject.SetActive(true);
-            void Cross(FreeFallObstacle o,Vector3 shift)=>typeof(FreeFallObstacle).GetMethod("CheckPassage",F).Invoke(o,new object[]{o.transform.position+shift+Vector3.up*2,o.transform.position+shift-Vector3.up*2});
-            Cross(ring,Vector3.zero);int score=course.Score;Cross(ring,Vector3.zero);
-            Check(score==250&&course.Score==score,"Ring pass not scored once");
-            var missed=course.Obstacles.Last(o=>o.Kind==FreeFallObstacle.Type.Ring);Cross(missed,Vector3.right*9);
-            Check(course.Score==score,"Missed ring scored");
-            var board=course.Obstacles.First(o=>o.Kind==FreeFallObstacle.Type.Dartboard);board.gameObject.SetActive(true);
-            var tile=board.GetComponentsInChildren<DartTile>().First(t=>(int)typeof(DartTile).GetField("points",F).GetValue(t)==500);
-            Check((bool)type.GetMethod("ScoreDartTile",F).Invoke(game,new object[]{tile,chest,500,20f}),"Bullseye did not score");
-            Check(!(bool)type.GetMethod("ScoreDartTile",F).Invoke(game,new object[]{tile,chest,500,20f})&&course.Score==750,"Board scored twice");
-            var physicalBoard=course.Obstacles.Last(o=>o.Kind==FreeFallObstacle.Type.Dartboard);physicalBoard.gameObject.SetActive(true);
-            Vector3 boardShift=physicalBoard.transform.position+Vector3.up*4f-chest.position;
-            foreach(var b in bodies){b.position+=boardShift;b.linearVelocity=Vector3.down*38;b.angularVelocity=Vector3.zero;}
-            Physics.SyncTransforms();Set(game,"previousChest",chest.position);game.enabled=true;var boardTimer=System.Diagnostics.Stopwatch.StartNew();
-            while(!physicalBoard.Scored&&boardTimer.ElapsedMilliseconds<2500)await Task.Delay(20);
-            Check(physicalBoard.Scored,"Terminal-speed physical dartboard hit did not score");
-            int physicalDart=course.Score-750;
-            Check(physicalDart is 100 or 200 or 500,"Physical dart score was invalid");
-            var crate=course.Obstacles.First(o=>o.Kind==FreeFallObstacle.Type.Crate);crate.gameObject.SetActive(true);
-            Vector3 shift=crate.transform.position+Vector3.up*4f-chest.position;
-            foreach(var b in bodies){b.position+=shift;b.linearVelocity=Vector3.down*25;b.angularVelocity=Vector3.zero;}
-            Physics.SyncTransforms();Set(game,"previousChest",chest.position);game.enabled=true;
-            var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(!crate.Scored&&timer.ElapsedMilliseconds<2500)await Task.Delay(20);
-            Check(crate.Scored&&course.Score==850+physicalDart,"Physical crate impact did not award bonus");
-            var damage=Get(game,"boneDamage");
-            while((int)damage.GetType().GetProperty("Count",F).GetValue(damage)==0&&timer.ElapsedMilliseconds<2500)await Task.Delay(20);
-            Check((int)damage.GetType().GetProperty("Count",F).GetValue(damage)>0,"Existing bone-cracking system did not react to impact");
-            int[] expected={500,300,150,50,0};float[] distances={0f,4f,8f,12f,20f};
-            var points=typeof(FreeFallCourse).GetMethod("PointsForLanding",F|BindingFlags.Static);
-            for(int i=0;i<distances.Length;i++)Check((int)points.Invoke(null,new object[]{distances[i]})==expected[i],"Landing accuracy bands incorrect");
-            shift=course.TargetPoint+Vector3.up*7f-chest.position;
-            foreach(var b in bodies){b.position+=shift;b.linearVelocity=Vector3.down*28;b.angularVelocity=Vector3.zero;}
-            Physics.SyncTransforms();Set(game,"previousChest",chest.position);timer.Restart();
-            while(Phase(game)!="Result"&&timer.ElapsedMilliseconds<10000)await Task.Delay(20);
-            Check(Phase(game)=="Result"&&course.Landed,"Physical landing did not finish round");
-            Check(course.LandingScore==500&&Mathf.Abs((float)Get(game,"totalScore")-(1350+physicalDart))<.01,"Landing/round total incorrect");
-            Check(bodies.All(b=>b.isKinematic),"Result ragdoll did not freeze");
-            var record=Records.Shared.Get(StuntKind.FreeFall);Check(record.hasRound&&record.bestRoundScore==1350+physicalDart&&!record.hasMatch,"Free Fall local record incorrect");
-            var positions=course.Obstacles.Select(o=>o.transform.position).ToArray();Run(game,"AdvanceRound");
-            await Task.Delay(250);var next=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
-            Check((int)Get(next,"round")==2,"Next round did not carry score");
-            Check((int)poseField.GetValue(null)!=startingPose,"Next round repeated the starting pose");
-            var nextCourse=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();Check(nextCourse.Obstacles.Where((o,i)=>o.transform.position!=positions[i]).Any(),"Next round reused identical obstacle positions");
-            Run(next,"ReturnToMainMenu");await Task.Delay(200);Check(SceneManager.GetActiveScene().name=="MainMenu","Main Menu action failed");
-            return "PASS: countdown, no active car, four-axis physics steering, randomized round course, once-only rings/boards, physical crate impact and bone cracking, five landing bands, ground/result/freeze, local records, next round and menu";
+            var board = course.Obstacles.First(o => o.Kind == FreeFallObstacle.Type.Dartboard);
+            board.gameObject.SetActive(true);
+            var tile = board.GetComponentInChildren<DartTile>(true);
+            int score = course.BonusScore;
+            bool hit = (bool)Call(game, "ScoreDartTile", tile, Chest(game), 500, 38f);
+            Check(hit && board.Scored && course.BonusScore == score + 500, "Dartboard hit failed");
+            Check(!(bool)Call(game, "ScoreDartTile", tile, Chest(game), 500, 38f), "Dartboard scored twice");
+            Check(!(bool)Call(game.Event, "ReadyToFinish", 10f, 200f), "A timer can end the demo before reaching ground");
+            Check(!course.Landed, "An intro hoop or dartboard incorrectly counted as landing");
+            return "PASS: sky ramp/car countdown, seven intro hoops, 18 bounded random descent targets, clear final approach, physical scoring/idempotence, and no early timeout/false landing";
         }
-        finally{shared.SetValue(null,previous);if(Directory.Exists(folder))Directory.Delete(folder,true);}
+        finally { SceneManager.LoadScene("MainMenu"); }
+    }
+
+    public static async Task<string> NaturalDrop()
+    {
+        var mode = Physics.simulationMode;
+        var records = typeof(Records).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = records.GetValue(null);
+        string folder = Path.Combine(Path.GetTempPath(), "crashout-freefall-demo-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            records.SetValue(null, new Records(Path.Combine(folder, "records.json")));
+            var game = await Load();
+            Physics.simulationMode = SimulationMode.Script;
+            EdgeLaunch(game);
+            var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            var bodies = Bodies(game);
+            var chest = Chest(game);
+            var damage = TestAccess.Get(game, "boneDamage");
+            int landedSteps = 0;
+            float elapsed = 0f, peak = 0f, fastest = 0f;
+            bool seenDescent = false;
+            for (int step = 0; step < 7500 && TestAccess.Get(game, "phase").ToString() == "Flying"; step++)
+            {
+                Vector2 input = Vector2.zero;
+                if (course.Descending && !course.Landed)
+                {
+                    var next = course.Obstacles.FirstOrDefault(o => !o.Scored && o.transform.position.y < chest.position.y - 1f);
+                    var target = next ? next.transform.position : course.TargetPoint;
+                    var delta = target - chest.position;
+                    input = Vector2.ClampMagnitude(new Vector2(delta.x / 9f, delta.z / 8f) * 1.2f, 1f);
+                }
+                var camera = (Camera)TestAccess.Get(game, "cam");
+                Vector3 previousEye = camera.transform.position;
+                bool wasDescending = course.Descending;
+                TestAccess.Set(game, "stick", input);
+                TestAccess.Run(game, "FixedUpdate");
+                Physics.Simulate(Time.fixedDeltaTime);
+                Call(damage, "Tick", Time.fixedDeltaTime);
+                Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
+                TestAccess.Run(game, "Follow", false);
+                if (!wasDescending && course.Descending) Check(Vector3.Distance(previousEye, camera.transform.position) < 4f, "Apex camera transition snapped");
+                elapsed += Time.fixedDeltaTime;
+                peak = Mathf.Max(peak, chest.position.y);
+                float vertical = bodies.Sum(b => b.linearVelocity.y * b.mass) / bodies.Sum(b => b.mass);
+                fastest = Mathf.Max(fastest, -vertical);
+                if (course.Descending && !seenDescent)
+                {
+                    seenDescent = true;
+                    Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-apex.png");
+                }
+                if (step == 1200) Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-descent.png");
+                if (course.Landed && ++landedSteps > 100)
+                    typeof(FreeFallCourse).GetProperty("LandedAt", F).SetValue(course, Time.fixedTime - 2f);
+                if (step % 15 == 0) await Task.Delay(1);
+            }
+            Check(seenDescent && course.Landed, "Full descent never reached the landing deck");
+            Check(course.DescentTime >= 60f, "Demo landed before one minute of falling: " + course.DescentTime);
+            Check(TestAccess.Get(game, "phase").ToString() == "Result", "Landing did not reach results");
+            Check(fastest < FreeFallCourse.FallSpeed + 3f, "Fall speed cap failed: " + fastest);
+            Check(course.BonusScore > 0 && course.LandingScore > 0, "Full run did not score obstacles and landing");
+            return $"PASS: {elapsed:F1}s flight, {course.DescentTime:F1}s descending, peak {peak:F0}m, max mean fall {fastest:F1}m/s, obstacle points {course.BonusScore}, landing {course.LandingScore}, results reached";
+        }
+        finally
+        {
+            Physics.simulationMode = mode; Time.timeScale = 1f;
+            records.SetValue(null, previous);
+            SceneManager.LoadScene("MainMenu");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+    public static async Task<string> Driving()
+    {
+        driveFromStart = true;
+        try { return await NaturalDrop(); }
+        finally { driveFromStart = false; }
+    }
+    public static async Task<string> Menu()
+    {
+        int driver = PlayerPrefs.GetInt(VehicleLoadout.DriverKey, -1), car = PlayerPrefs.GetInt(VehicleLoadout.CarKey, -1);
+        try
+        {
+            PlayerPrefs.SetInt(VehicleLoadout.DriverKey, 0); PlayerPrefs.SetInt(VehicleLoadout.CarKey, 0);
+            var load = SceneManager.LoadSceneAsync("MainMenu");
+            while (!load.isDone) await Task.Delay(20);
+            await Task.Delay(120);
+            var button = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Single(b => b.name == "FREE FALL DEMO");
+            button.onClick.Invoke(); await Task.Delay(120);
+            Check(UnityEngine.Object.FindAnyObjectByType<StuntFreeFall>() && SceneManager.GetActiveScene().name == "FreeFall", "Demo button did not open Free Fall");
+            return "PASS: main-menu Free Fall Demo button opens the rebuilt map with the saved loadout";
+        }
+        finally
+        {
+            if (driver < 0) PlayerPrefs.DeleteKey(VehicleLoadout.DriverKey); else PlayerPrefs.SetInt(VehicleLoadout.DriverKey, driver);
+            if (car < 0) PlayerPrefs.DeleteKey(VehicleLoadout.CarKey); else PlayerPrefs.SetInt(VehicleLoadout.CarKey, car);
+            SceneManager.LoadScene("MainMenu");
+        }
+    }
+
+    public static async Task<string> BothDrivers()
+    {
+        int previous = PlayerPrefs.GetInt(VehicleLoadout.DriverKey, -1);
+        var random = UnityEngine.Random.state;
+        try
+        {
+            string result = "";
+            for (int i = 0; i < 2; i++)
+            {
+                PlayerPrefs.SetInt(VehicleLoadout.DriverKey, i);
+                UnityEngine.Random.InitState(91 + i);
+                result += $"Driver {i}: " + await NaturalDrop() + "\n";
+            }
+            return result;
+        }
+        finally
+        {
+            if (previous < 0) PlayerPrefs.DeleteKey(VehicleLoadout.DriverKey); else PlayerPrefs.SetInt(VehicleLoadout.DriverKey, previous);
+            UnityEngine.Random.state = random;
+        }
+    }
+    static void Capture(Camera camera, string path)
+    {
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var active = RenderTexture.active; var target = camera.targetTexture;
+        var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        try
+        {
+            camera.targetTexture = rt; camera.Render(); RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); image.Apply();
+            File.WriteAllBytes(path, image.EncodeToPNG());
+        }
+        finally
+        {
+            camera.targetTexture = target; RenderTexture.active = active;
+            RenderTexture.ReleaseTemporary(rt); UnityEngine.Object.Destroy(image);
+        }
     }
 }

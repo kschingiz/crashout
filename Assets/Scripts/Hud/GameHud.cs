@@ -413,8 +413,8 @@ public sealed class GameHud : MonoBehaviour
             if (Time.time < s.FreeFallNoticeUntil) DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), s.FreeFallNotice);
             if (s.Phase == RoundPhase.Flying && !s.FreeFallLanded && !s.Splash)
             {
-                int seconds = Mathf.CeilToInt(Mathf.Max(0f, FreeFallCourse.RoundSeconds - s.FlightTime));
-                DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"TIME {seconds / 60}:{seconds % 60:00}");
+                int seconds = Mathf.FloorToInt(s.FlightTime);
+                DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"FALL {seconds / 60}:{seconds % 60:00}");
             }
         }
         if (s.CanAirSteer)

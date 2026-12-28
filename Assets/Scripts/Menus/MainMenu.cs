@@ -189,6 +189,8 @@ public sealed partial class MainMenu : MonoBehaviour
             Click(musicCredit, () => Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"));
             Label("GEARHEAD · KEVIN MACLEOD (INCOMPETECH.COM) · CC BY 4.0 · LOOP EDIT", 1530, 1058, 690, 36, 23);
             DrawStuntCards();
+            if (Application.CanStreamedLevelBeLoaded("FreeFall"))
+                OnlineButton("FREE FALL DEMO", 1640, 1000, 430, () => SceneManager.LoadScene("FreeFall"));
             ActionButton("START", () => SceneManager.LoadScene(SelectedStunt.ToString()));
         }
         if (page != Page.Stunt && (!setup || page == Page.Car))
@@ -317,7 +319,6 @@ public sealed partial class MainMenu : MonoBehaviour
         Crop("Portrait" + driver, 609, 231, 50, 55);
         Label(driverNames[driver], 745, 231, 190, 62, 40);
         Plate("EditIcon", 888, 231, 43, 43);
-        if (SelectedStunt == StuntKind.FreeFall) { Label("SKYDIVE · NO CAR", 1160, 234, 424, 76, 33); return; }
         Click(Plate("DarkTab", 1160, 234, 424, 76), () => Show(Page.Car));
         Plate(CarArt(car), 1018, 231, 99, 52).preserveAspect = true;
         Label(loadout.cars[car].name.ToUpperInvariant(), 1182, 231, 215, 62, 40);

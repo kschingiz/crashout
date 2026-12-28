@@ -16,6 +16,7 @@ internal sealed class GameplayCamera
     Vector2 cameraFraming;
     float cameraLead;
     Transform ignoredObstacles;
+    bool followingFreeFall;
 
     public GameplayCamera(Camera camera) { cam = camera; baseFieldOfView = camera.fieldOfView; }
 
@@ -25,6 +26,7 @@ internal sealed class GameplayCamera
         Vector3 focus = frame.Focus;
         Transform rigRoot = frame.RigRoot;
         ignoredObstacles = frame.IgnoredObstacles;
+        if (!frame.FreeFall) followingFreeFall = false;
         if (flying && frame.FlightPath)
         {
             float blend = snap ? 1f : 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
@@ -40,10 +42,13 @@ internal sealed class GameplayCamera
         }
         if (frame.FreeFall)
         {
-            Vector3 fallFocus = focus;
-            cam.transform.position = fallFocus + new Vector3(0f, 3.8f, -2.4f);
-            cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -12f, 5f));
-            cam.fieldOfView = 62f;
+            float blend = snap ? 1f : 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime);
+            if (followingFreeFall) cam.transform.position += focus - cameraFocus;
+            cam.transform.position = Vector3.Lerp(cam.transform.position, focus + new Vector3(0f, 3.8f, -2.4f), blend);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(new Vector3(0f, -12f, 5f)), blend);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 62f, blend);
+            cameraFocus = focus;
+            followingFreeFall = true;
             return;
         }
         if (frame.Goal != null)
