@@ -9,12 +9,10 @@ using UnityEngine.UI;
 public sealed partial class StuntMenu : MonoBehaviour
 {
     enum Page { Driver, Car, Stunt, Leaderboard, SignIn }
-    public enum Stunt { Bowling, HighJump, LongJump, RingOfFire, Darts, Football, FreeFall }
-    public static Stunt SelectedStunt { get; private set; } = Stunt.Football;
+    public static StuntKind SelectedStunt { get; private set; } = StuntKind.Football;
 
     readonly string[] driverNames = { "DAN", "ELLA" };
-    readonly string[] stuntNames = { "BOWLING", "HIGH JUMP", "LONG JUMP", "RING OF FIRE", "DARTS", "FOOTBALL", "FREE FALL" };
-    readonly Stunt[] stuntOrder = { Stunt.Football, Stunt.HighJump, Stunt.LongJump, Stunt.Bowling, Stunt.Darts, Stunt.RingOfFire };
+    readonly System.Collections.ObjectModel.ReadOnlyCollection<StuntKind> stuntOrder = StuntCatalog.MenuOrder;
     readonly Dictionary<string, Sprite> art = new();
     [SerializeField] Texture2D ringOfFirePreview, dartsPreview;
     StuntLoadout loadout;
@@ -32,7 +30,7 @@ public sealed partial class StuntMenu : MonoBehaviour
 
     void Start()
     {
-        if (SelectedStunt == Stunt.FreeFall) SelectedStunt = Stunt.Football;
+        if (SelectedStunt == StuntKind.FreeFall) SelectedStunt = StuntKind.Football;
         loadout = StuntLoadout.Load();
         driver = PlayerPrefs.GetInt(StuntLoadout.DriverKey, -1);
         car = PlayerPrefs.GetInt(StuntLoadout.CarKey, -1);
@@ -126,15 +124,18 @@ public sealed partial class StuntMenu : MonoBehaviour
         panel.SetParent(canvasRect, false);
         panel.sizeDelta = new Vector2(1920, 1080);
         Fit();
-        if (next is Page.Leaderboard or Page.SignIn) { DrawOnline(next); return; }
 
         // Full-bleed trim extends beyond the safe area. Every interactive element stays inside it.
         Plate("SteelRail", 960, 40, 5000, 80);
         Plate("SteelRail", 960, 1058, 5000, 44);
-        Plate("HazardStripe", 1773, 46, 245, 41);
-        Plate("HazardStripe", 131, 1057, 188, 27);
+        if (next is not (Page.Leaderboard or Page.SignIn))
+        {
+            Plate("HazardStripe", 1773, 46, 245, 41);
+            Plate("HazardStripe", 131, 1057, 188, 27);
+        }
         Plate("CrashoutLogo", 85, 44, 80, 80);
         Plate("Wordmark", 293, 49, 320, 78);
+        if (next is Page.Leaderboard or Page.SignIn) { DrawOnline(next); return; }
         OnlineButton("ACCOUNT", 1745, 100, 258, () => OpenSignIn(page));
         string noun = next == Page.Driver ? "DRIVER" : next == Page.Car ? "CAR" : "STUNT";
         Plate("DarkTab", 960, 132, 920, 112);
@@ -208,13 +209,13 @@ public sealed partial class StuntMenu : MonoBehaviour
         viewport.GetComponent<Image>().color = Color.clear;
         var content = new GameObject("Stunt cards", typeof(RectTransform)).GetComponent<RectTransform>();
         content.SetParent(viewportRect, false);
-        content.sizeDelta = new Vector2(stuntOrder.Length * width + (stuntOrder.Length - 1) * gap, height);
-        for (int i = 0; i < stuntOrder.Length; i++)
+        content.sizeDelta = new Vector2(stuntOrder.Count * width + (stuntOrder.Count - 1) * gap, height);
+        for (int i = 0; i < stuntOrder.Count; i++)
         {
             int id = (int)stuntOrder[i];
-            var card = Card(960, 540, width, height, stuntNames[id], "Event" + id,
-                (int)SelectedStunt == id, () => { SelectedStunt = (Stunt)id; Show(Page.Stunt); });
-            string records = StuntRecords.Shared.Summary((Stunt)id);
+            var card = Card(960, 540, width, height, StuntCatalog.Get((StuntKind)id).Title, "Event" + id,
+                (int)SelectedStunt == id, () => { SelectedStunt = (StuntKind)id; Show(Page.Stunt); });
+            string records = StuntRecords.Shared.Summary((StuntKind)id);
             if (records.Length > 0)
             {
                 Plate("DarkTab", 960, 708, width - 26, 96, card);
@@ -314,7 +315,7 @@ public sealed partial class StuntMenu : MonoBehaviour
         Crop("Portrait" + driver, 609, 231, 50, 55);
         Label(driverNames[driver], 745, 231, 190, 62, 40);
         Plate("EditIcon", 888, 231, 43, 43);
-        if (SelectedStunt == Stunt.FreeFall) { Label("SKYDIVE · NO CAR", 1160, 234, 424, 76, 33); return; }
+        if (SelectedStunt == StuntKind.FreeFall) { Label("SKYDIVE · NO CAR", 1160, 234, 424, 76, 33); return; }
         Click(Plate("DarkTab", 1160, 234, 424, 76), () => Show(Page.Car));
         Plate(CarArt(car), 1018, 231, 99, 52).preserveAspect = true;
         Label(loadout.cars[car].name.ToUpperInvariant(), 1182, 231, 215, 62, 40);

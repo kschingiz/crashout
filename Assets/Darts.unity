@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 101}
   - component: {fileID: 930}
   - component: {fileID: 60100}
+  - component: {fileID: 60101}
   m_Layer: 0
   m_Name: Dockyard High Jump
   m_TagString: Untagged
@@ -17665,26 +17666,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f899d23f53241a2acfd8c799e076618, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  jumpCourse: {fileID: 0}
-  distanceOrigin: {fileID: 29873901}
-  ringRims: []
-  landingTarget: {fileID: 0}
-  dartboard: {fileID: 1221693057}
-  football: {fileID: 0}
   car: {fileID: 536}
   seat: {fileID: 562}
   glass: {fileID: 558}
   fence: {fileID: 218}
   rack: {fileID: 605}
   backLimit: {fileID: 170}
-  launchZone: {fileID: 172}
   driverModels:
   - {fileID: 50021}
   - {fileID: 50031}
   carBody: {fileID: 50110}
   carCollider: {fileID: 50002}
   carController: {fileID: 50111}
-  pins: []
   glassChips:
   - {fileID: 844}
   - {fileID: 849}
@@ -19813,6 +19806,19 @@ MonoBehaviour:
   dial: {fileID: 2800000, guid: bba25c0777dc45938781985993d5f63c, type: 3}
   needle: {fileID: 2800000, guid: dfc62558db2d427ca427263f67ff0b8f, type: 3}
   forceGauge: {fileID: 2800000, guid: 2d1fa64cf7e6400e8237469e58f1c34f, type: 3}
+--- !u!114 &60101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dafbef1e181cd40e3b5cda1981dd44fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StuntDarts
+  dartboard: {fileID: 1221693057}
 --- !u!1 &70000
 GameObject:
   m_ObjectHideFlags: 0

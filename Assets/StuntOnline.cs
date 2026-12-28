@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
-public enum StuntLeaderboardMetric { Round, Match, Measurement }
 public sealed class StuntLeaderboardRow
 {
     public int rank;
@@ -135,16 +134,14 @@ public sealed class StuntOnline
         try { await backend.RenameAsync(name); Message = "Public name updated."; return true; }
         catch { Message = "Couldn't update your name. Try again."; return false; }
     }
-    public static StuntLeaderboardMetric PrimaryMetric(StuntMenu.Stunt stunt) => HasMeasurement(stunt) ? StuntLeaderboardMetric.Measurement : StuntLeaderboardMetric.Round;
-    public static bool HasMeasurement(StuntMenu.Stunt stunt) => stunt is StuntMenu.Stunt.HighJump or StuntMenu.Stunt.LongJump;
-    public static string BoardId(StuntMenu.Stunt stunt, StuntLeaderboardMetric metric)
+    public static string BoardId(StuntKind stunt, StuntLeaderboardMetric metric)
     {
-        if (stunt == StuntMenu.Stunt.FreeFall || !Enum.IsDefined(typeof(StuntMenu.Stunt), stunt)) throw new ArgumentOutOfRangeException(nameof(stunt));
-        if (metric == StuntLeaderboardMetric.Measurement && !HasMeasurement(stunt)) throw new ArgumentOutOfRangeException(nameof(metric));
+        if (stunt == StuntKind.FreeFall || !Enum.IsDefined(typeof(StuntKind), stunt)) throw new ArgumentOutOfRangeException(nameof(stunt));
+        if (metric == StuntLeaderboardMetric.Measurement && !StuntCatalog.Get(stunt).HasMeasurement) throw new ArgumentOutOfRangeException(nameof(metric));
         string suffix = metric switch { StuntLeaderboardMetric.Round => "round", StuntLeaderboardMetric.Match => "match", StuntLeaderboardMetric.Measurement => "jump", _ => throw new ArgumentOutOfRangeException(nameof(metric)) };
         return "crashout_" + stunt.ToString().ToLowerInvariant() + "_" + suffix;
     }
-    public async Task<StuntLeaderboardPage> ReadAsync(StuntMenu.Stunt stunt, StuntLeaderboardMetric metric, int offset, int limit = 8)
+    public async Task<StuntLeaderboardPage> ReadAsync(StuntKind stunt, StuntLeaderboardMetric metric, int offset, int limit = 8)
     {
         string board = BoardId(stunt, metric);
         if (offset < 0 || limit < 1 || limit > 100) throw new ArgumentOutOfRangeException(nameof(offset));
@@ -163,7 +160,7 @@ public sealed class StuntOnline
         result.rows.Sort((a, b) => a.rank.CompareTo(b.rank));
         return result;
     }
-    public async Task<StuntLeaderboardPage> ReadPersonalAsync(StuntMenu.Stunt stunt, StuntLeaderboardMetric metric, string playerId)
+    public async Task<StuntLeaderboardPage> ReadPersonalAsync(StuntKind stunt, StuntLeaderboardMetric metric, string playerId)
     {
         if (!CanSubmit || PlayerId != playerId) return null;
         try
@@ -189,15 +186,15 @@ public sealed class StuntOnline
         }
         catch { Message = "Couldn't load your global ranking right now."; return null; }
     }
-    public async Task<bool> SubmitRoundAsync(StuntMenu.Stunt stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
+    public async Task<bool> SubmitRoundAsync(StuntKind stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
     {
         // Submit only rounds tied to this identity. Offline local records are never uploaded retroactively.
-        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntMenu.Stunt.FreeFall) return false;
+        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntKind.FreeFall) return false;
         bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
         if (!Valid(score) || !Valid(measurement) || (match.HasValue && !Valid(match.Value))) return false;
         try
         {
-            await backend.SubmitAsync(BoardId(stunt, PrimaryMetric(stunt)), HasMeasurement(stunt) ? measurement : score, roundPlayer);
+            await backend.SubmitAsync(BoardId(stunt, StuntCatalog.Get(stunt).PrimaryMetric), StuntCatalog.Get(stunt).HasMeasurement ? measurement : score, roundPlayer);
             if (match.HasValue && matchPlayer == roundPlayer) await backend.SubmitAsync(BoardId(stunt, StuntLeaderboardMetric.Match), match.Value, roundPlayer);
             Message = "Global score submitted."; Debug.Log("[Online] Round score submission completed.");
             return true;

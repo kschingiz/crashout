@@ -4,9 +4,9 @@ using UnityEngine;
 public sealed class DartTile : MonoBehaviour
 {
     [SerializeField, Min(1)] int points = 1;
-    StuntBowling game;
+    StuntManager game;
 
-    internal void Bind(StuntBowling stunt) => game = stunt;
+    internal void Bind(StuntManager stunt) => game = stunt;
 
     void OnCollisionEnter(Collision collision)
     {

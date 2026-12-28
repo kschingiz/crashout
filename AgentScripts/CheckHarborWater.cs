@@ -22,8 +22,8 @@ public static class CheckHarborWater
                 var water = all.Single(t => t.name == "Harbor basin");
                 var mesh = water.GetComponent<MeshFilter>().sharedMesh;
                 if (mesh.vertexCount != 193 * 193 || mesh.triangles.Length != 192 * 192 * 6) throw new Exception("Wave grid missing in " + name);
-                var game = all.Select(t => t.GetComponent<StuntBowling>()).First(g => g);
-                var floor = (BoxCollider)typeof(StuntBowling).GetField("runwayFloor", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game);
+                var game = all.Select(t => t.GetComponent<StuntManager>()).First(g => g);
+                var floor = (BoxCollider)typeof(StuntManager).GetField("runwayFloor", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game);
                 if (!floor || !floor.enabled) throw new Exception("Playable floor missing in " + name);
             }
             finally { EditorSceneManager.CloseScene(scene, true); }
@@ -34,11 +34,11 @@ public static class CheckHarborWater
     public static async Task<string> Runtime()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-        var type = typeof(StuntBowling);
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+        var type = typeof(StuntManager);
         void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-        object Field(string name) => type.GetField(name, flags).GetValue(game);
-        void Run(string name, params object[] args) => type.GetMethod(name, flags).Invoke(game, args);
+        object Field(string name) => StuntTestAccess.Get(game, name);
+        void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
         var water = GameObject.Find("Harbor basin").GetComponent<Renderer>();
         float level = (float)type.GetProperty("WaterLevel", flags).GetValue(game);
         Check(water.sharedMaterial.shader.name == "Crashout/Harbor Ripples" && water.sharedMaterial.renderQueue < 2500, "Water still transparent");

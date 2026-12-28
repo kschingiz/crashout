@@ -42,13 +42,11 @@ public sealed class StuntRecords
         data ??= new SaveData { version = 1, entries = new List<Entry>() };
     }
 
-    public static bool MeasuresJump(StuntMenu.Stunt stunt) => stunt is StuntMenu.Stunt.HighJump or StuntMenu.Stunt.LongJump;
+    public Entry Get(StuntKind stunt) => data.entries.Find(entry => entry.stunt == stunt.ToString());
 
-    public Entry Get(StuntMenu.Stunt stunt) => data.entries.Find(entry => entry.stunt == stunt.ToString());
-
-    public (Change changes, bool saved) RecordRound(StuntMenu.Stunt stunt, float measurement, float roundScore, float? matchScore = null)
+    public (Change changes, bool saved) RecordRound(StuntKind stunt, float measurement, float roundScore, float? matchScore = null)
     {
-        if (!Enum.IsDefined(typeof(StuntMenu.Stunt), stunt) || !Valid(measurement) || !Valid(roundScore) ||
+        if (!Enum.IsDefined(typeof(StuntKind), stunt) || !Valid(measurement) || !Valid(roundScore) ||
             (matchScore.HasValue && !Valid(matchScore.Value)))
             throw new ArgumentOutOfRangeException(nameof(roundScore), "Record values must be finite and non-negative.");
 
@@ -57,7 +55,7 @@ public sealed class StuntRecords
         Entry entry = previous;
         entry.stunt = stunt.ToString();
         Change changes = Change.None;
-        if (MeasuresJump(stunt) && measurement > entry.bestMeasurement)
+        if (StuntCatalog.Get(stunt).HasMeasurement && measurement > entry.bestMeasurement)
         {
             entry.bestMeasurement = measurement;
             changes |= Change.Measurement;
@@ -92,7 +90,7 @@ public sealed class StuntRecords
             if (saved == null || saved.version != 1 || saved.entries == null) throw new FormatException("Invalid records format.");
             var stunts = new HashSet<string>();
             foreach (var entry in saved.entries)
-                if (!Enum.TryParse<StuntMenu.Stunt>(entry.stunt, out var stunt) || !Enum.IsDefined(typeof(StuntMenu.Stunt), stunt) ||
+                if (!Enum.TryParse<StuntKind>(entry.stunt, out var stunt) || !Enum.IsDefined(typeof(StuntKind), stunt) ||
                     !stunts.Add(entry.stunt) || !Valid(entry.bestMeasurement) || !Valid(entry.bestRoundScore) || !Valid(entry.bestMatchScore))
                     throw new FormatException("Invalid record entry.");
             return saved;
@@ -127,12 +125,12 @@ public sealed class StuntRecords
         }
     }
 
-    public string Summary(StuntMenu.Stunt stunt)
+    public string Summary(StuntKind stunt)
     {
         Entry entry = Get(stunt);
         if (!entry.hasRound) return "";
-        string single = MeasuresJump(stunt)
-            ? $"{(stunt == StuntMenu.Stunt.HighJump ? "HEIGHT" : "DISTANCE")}  {entry.bestMeasurement:0.0} m"
+        string single = StuntCatalog.Get(stunt).HasMeasurement
+            ? $"{(stunt == StuntKind.HighJump ? "HEIGHT" : "DISTANCE")}  {entry.bestMeasurement:0.0} m"
             : $"BEST ROUND  {entry.bestRoundScore:0.#}";
         return single + (entry.hasMatch ? $"\nBEST 3-ROUND SCORE  {entry.bestMatchScore:0.#}" : "");
     }

@@ -12,18 +12,18 @@ public static class CheckUnifiedStuntControls
     public static async Task<string> Main()
     {
         const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        var type = typeof(StuntBowling);
+        var type = typeof(StuntManager);
         foreach (string scene in new[]{"Bowling","HighJump","LongJump","RingOfFire","Darts","Football"})
         {
             var load = SceneManager.LoadSceneAsync(scene);
             while (!load.isDone) await Task.Delay(20);
             await Task.Delay(80);
-            var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
+            var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             void Check(bool value, string message) { if (!value) throw new Exception(scene + ": " + message); }
-            object Field(string name) => type.GetField(name, f).GetValue(game);
-            void Set(string name, object value) => type.GetField(name, f).SetValue(game, value);
+            object Field(string name) => StuntTestAccess.Get(game, name);
+            void Set(string name, object value) => StuntTestAccess.Set(game, name, value);
             bool Read(string name) => (bool)type.GetProperty(name, f).GetValue(game);
-            void Run(string name, params object[] args) => type.GetMethod(name, f).Invoke(game, args);
+            void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
             void Phase(string value) { var field = type.GetField("phase", f); field.SetValue(game, Enum.Parse(field.FieldType, value)); }
             var arc = (LineRenderer)Field("arc");
             var car = (Transform)Field("car");

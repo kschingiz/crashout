@@ -11,25 +11,25 @@ public static class CheckAutomaticEjection
     const BindingFlags F=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
     public static async Task<string> Main()
     {
-        var type=typeof(StuntBowling);
+        var type=typeof(StuntManager);
         var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);
         var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-ejection-"+Guid.NewGuid().ToString("N"));
         shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
         int cases=0;
-        async Task<StuntBowling> Load(string name,int driver=0)
+        async Task<StuntManager> Load(string name,int driver=0)
         {
             var load=SceneManager.LoadSceneAsync(name);while(!load.isDone)await Task.Delay(20);await Task.Delay(80);
-            var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();game.enabled=false;
-            type.GetField("selectedDriver",F).SetValue(game,driver);type.GetMethod("SelectDriver",F).Invoke(game,null);
+            var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();game.enabled=false;
+            StuntTestAccess.Set(game, "selectedDriver", driver);type.GetMethod("SelectDriver",F).Invoke(game,null);
             return game;
         }
-        object Get(StuntBowling g,string field)=>type.GetField(field,F).GetValue(g);
-        void Set(StuntBowling g,string field,object value)=>type.GetField(field,F).SetValue(g,value);
-        void Run(StuntBowling g,string method,params object[] args)=>type.GetMethod(method,F).Invoke(g,args);
-        void Phase(StuntBowling g,string name){var p=type.GetField("phase",F);p.SetValue(g,Enum.Parse(p.FieldType,name));}
+        object Get(StuntManager g,string field)=>StuntTestAccess.Get(g, field);
+        void Set(StuntManager g,string field,object value)=>StuntTestAccess.Set(g, field, value);
+        void Run(StuntManager g,string method,params object[] args)=>StuntTestAccess.Run(g, method, args);
+        void Phase(StuntManager g,string name){var p=type.GetField("phase",F);p.SetValue(g,Enum.Parse(p.FieldType,name));}
         void Check(bool pass,string message){if(!pass)throw new Exception(message);}
-        void Place(StuntBowling game,Vector3 position,Vector3 velocity)
+        void Place(StuntManager game,Vector3 position,Vector3 velocity)
         {
             var car=(Transform)Get(game,"car");var body=(Rigidbody)Get(game,"carBody");
             body.constraints=(RigidbodyConstraints)Get(game,"drivingConstraints");

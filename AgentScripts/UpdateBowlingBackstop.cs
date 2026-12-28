@@ -17,7 +17,7 @@ public static class UpdateBowlingBackstop
         {
             var all = scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
             var wall = all.Single(t=>t.name=="Backstop Arena Barrier");
-            var game = all.Select(t=>t.GetComponent<StuntBowling>()).First(g=>g);
+            var game = all.Select(t=>t.GetComponent<StuntManager>()).First(g=>g);
             var floor = (BoxCollider)new SerializedObject(game).FindProperty("runwayFloor").objectReferenceValue;
             Bounds bounds = floor.bounds;
             wall.gameObject.SetActive(true);

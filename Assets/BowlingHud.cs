@@ -4,13 +4,12 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class BowlingHud : MonoBehaviour
 {
-    public enum RankingChoice { None, Play, MainMenu }
     static readonly Color TextColor = new(.95f, .90f, .82f);
     static readonly Color AccentColor = new(1f, .70f, .10f);
     GUIStyle caption, value, speed, message, countdown, action, darkAction, recordMessage, graphite, amber, rankingName;
     Texture2D icons, skeleton;
     Texture2D[] boneFrames;
-    [SerializeField] StuntBowling game;
+    [SerializeField] StuntManager game;
     [SerializeField] Texture2D dial, needle, forceGauge;
     internal const float SpeedometerSize = 145f;
 
@@ -116,9 +115,11 @@ public sealed class BowlingHud : MonoBehaviour
 
     void OnGUI()
     {
-        if (!game || !game.isActiveAndEnabled) return;
+        if (!game || !game.isActiveAndEnabled || !game.Event) return;
         InitializeStyles();
-        game.DrawHud(this, Application.IsPlaying(gameObject));
+        Matrix4x4 matrix = GUI.matrix;
+        try { game.HandleHudAction(DrawGame(game.CaptureHud(Application.IsPlaying(gameObject)))); }
+        finally { GUI.matrix = matrix; }
     }
 
     public void DrawScore(float x, float y, int round, int rounds, float score, string stat, string reading)
@@ -202,17 +203,17 @@ public sealed class BowlingHud : MonoBehaviour
 
     public bool LeaderboardButton(Rect rect) => TextButton(rect, "GLOBAL RANKINGS", false);
 
-    public RankingChoice DrawLeaderboardPopup(StuntLeaderboardPopup popup, Rect area)
+    public StuntHudAction DrawLeaderboardPopup(StuntLeaderboardPopup popup, Rect area)
     {
         Panel(area);
         float x = area.x + 18f, width = area.width - 36f;
         GUI.Label(new Rect(x, area.y + 10f, width, 28f), "GLOBAL RANKINGS", value);
-        string title = popup.Stunt switch { StuntMenu.Stunt.HighJump => "HIGH JUMP", StuntMenu.Stunt.LongJump => "LONG JUMP", StuntMenu.Stunt.RingOfFire => "RING OF FIRE", _ => popup.Stunt.ToString().ToUpperInvariant() };
+        string title = StuntCatalog.Get(popup.Stunt).Title;
         string rank = popup.Player == null ? "UNRANKED" : "YOUR BEST · #" + popup.Player.rank;
         GUI.Label(new Rect(x, area.y + 39f, width, 20f), title + "   ·   " + (popup.Loading ? "LOADING…" : rank), caption);
         for (int tab = 0; tab < 2; tab++)
         {
-            string label = tab == 1 ? "BEST 3-ROUND TOTAL" : StuntOnline.HasMeasurement(popup.Stunt) ? "BEST SINGLE JUMP" : "BEST ROUND";
+            string label = tab == 1 ? "BEST " + StuntCatalog.MetricTitle(StuntLeaderboardMetric.Match) : StuntCatalog.MetricTitle(StuntCatalog.Get(popup.Stunt).PrimaryMetric);
             if (TextButton(new Rect(x + tab * (width + 10f) / 2f, area.y + 66f, (width - 10f) / 2f, 34f), label, popup.Tab == tab)) popup.SelectTab(tab);
         }
         float headerY = area.y + 108f, rowsY = headerY + 24f;
@@ -236,7 +237,7 @@ public sealed class BowlingHud : MonoBehaviour
                 if (own) Shape(new Rect(x, y, width, rowHeight), new Color(.62f, .40f, .05f, .48f));
                 GUI.Label(new Rect(x, y, 48f, rowHeight), "#" + row.rank, own ? recordMessage : caption);
                 GUI.Label(new Rect(x + 54f, y, width - 148f, rowHeight), (own ? "YOU · " : "") + (string.IsNullOrWhiteSpace(row.name) ? "PLAYER" : row.name), rankingName);
-                GUI.Label(new Rect(x + width - 86f, y, 86f, rowHeight), row.score.ToString(popup.Measurement ? "0.0" : "0.#") + (popup.Measurement ? " m" : ""), own ? recordMessage : caption);
+                GUI.Label(new Rect(x + width - 86f, y, 86f, rowHeight), StuntCatalog.FormatScore(row.score, popup.Measurement) + (popup.Measurement ? " m" : ""), own ? recordMessage : caption);
                 previousRank = row.rank;
                 y += rowHeight;
             }
@@ -253,9 +254,9 @@ public sealed class BowlingHud : MonoBehaviour
             popup.Tab == 1 && !popup.MatchFinished ? "Three-round totals are submitted after round 3." :
             !popup.Loading && popup.Error == null && popup.Player == null ? "No global record yet." : null;
         if (notice != null) GUI.Label(new Rect(x, area.yMax - 65f, width, 25f), notice, recordMessage);
-        if (TextButton(new Rect(x, area.yMax - 39f, 190f, 29f), "MAIN MENU", false)) return RankingChoice.MainMenu;
-        if (TextButton(new Rect(area.xMax - 208f, area.yMax - 39f, 190f, 29f), popup.MatchFinished ? "PLAY AGAIN" : "NEXT ROUND")) return RankingChoice.Play;
-        return RankingChoice.None;
+        if (TextButton(new Rect(x, area.yMax - 39f, 190f, 29f), "MAIN MENU", false)) return StuntHudAction.MainMenu;
+        if (TextButton(new Rect(area.xMax - 208f, area.yMax - 39f, 190f, 29f), popup.MatchFinished ? "PLAY AGAIN" : "NEXT ROUND")) return StuntHudAction.AdvanceRound;
+        return StuntHudAction.None;
     }
 
     public void DrawFreeFallScore(float x, float y, float score, float altitude, int broken)
@@ -265,26 +266,6 @@ public sealed class BowlingHud : MonoBehaviour
         ScoreCell(x + 92f, y, 92f, "ALTITUDE", $"{altitude:0} m");
         ScoreCell(x + 184f, y, 92f, "BONES", $"{broken}/12");
     }
-    public bool DrawFreeFallResult(Vector2 center, int bonuses, int landing, float total, bool lastRound)
-    {
-        Rect rect = ResultRect(center); Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "FREE FALL", caption);
-        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{bonuses + landing} POINTS", speed);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f), $"Bonuses {bonuses}   Landing {landing}", message);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f), $"Total score {total:0}", message);
-        return ContinueButton(rect, lastRound);
-    }
-
-    public bool DrawFootballResult(Vector2 center, string result, int points, float total, bool lastRound)
-    {
-        Rect rect = ResultRect(center);
-        Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "FOOTBALL · " + result, caption);
-        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 91f, rect.width - 24f, 28f), $"Total score  {total:0}", message);
-        return ContinueButton(rect, lastRound);
-    }
-
     public void DrawRecords(Vector2 center, string records, string notice)
     {
         if (string.IsNullOrEmpty(records) && string.IsNullOrEmpty(notice)) return;
@@ -294,40 +275,17 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.Label(new Rect(rect.x + 8f, rect.y + 41f, rect.width - 16f, 32f), notice ?? "PERSONAL BESTS", recordMessage);
     }
 
-    public bool DrawDartsResult(Vector2 center, int points, float total, bool lastRound)
+    bool DrawResult(Vector2 center, StuntResultView result, bool lastRound)
     {
         Rect rect = ResultRect(center);
         Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), "DARTS", caption);
-        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"+{points} POINTS", speed);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 91f, rect.width - 24f, 28f), $"Total score  {total:0}", message);
+        GUI.Label(new Rect(rect.x, rect.y + (result.BowlingLayout ? 11f : 8f), rect.width, result.BowlingLayout ? 19f : 22f), result.Title, caption);
+        GUI.Label(new Rect(rect.x, rect.y + (result.BowlingLayout ? 31f : 32f), rect.width, result.BowlingLayout ? 33f : 34f), result.Value, speed);
+        if (result.Detail != null) GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f), result.Detail, message);
+        GUI.Label(new Rect(rect.x + 12f, rect.y + (result.Detail == null ? 91f : 103f), rect.width - 24f, result.Detail == null ? 28f : 26f), result.Total, message);
         return ContinueButton(rect, lastRound);
     }
 
-    public bool DrawJumpResult(Vector2 center, float height, float best, float total, bool lastRound, bool longJump, bool fire, int bonus, int targetBonus)
-    {
-        Rect rect = ResultRect(center);
-        Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 8f, rect.width, 22f), fire ? "RING OF FIRE" : longJump ? "LONG JUMP" : "HIGH JUMP", caption);
-        GUI.Label(new Rect(rect.x, rect.y + 32f, rect.width, 34f), $"{height:F1} m", speed);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f),
-            fire ? $"Rings +{bonus}   Target +{targetBonus}" : $"Max jump  {best:0.#} m", message);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f), $"Score  {total:0.#}", message);
-        return ContinueButton(rect, lastRound);
-    }
-
-    public bool DrawResult(Vector2 center, int pinsDown, int pinCount, int pointsPerPin, bool lastRound, int total)
-    {
-        Rect rect = ResultRect(center);
-        Panel(rect);
-        GUI.Label(new Rect(rect.x, rect.y + 11f, rect.width, 19f), "PINS KNOCKED DOWN", caption);
-        GUI.Label(new Rect(rect.x, rect.y + 31f, rect.width, 33f), $"{pinsDown} / {pinCount}", speed);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 77f, rect.width - 24f, 26f),
-            $"{pinsDown} × {pointsPerPin} points  =  +{pinsDown * pointsPerPin}", message);
-        GUI.Label(new Rect(rect.x + 12f, rect.y + 103f, rect.width - 24f, 26f),
-            $"{(lastRound ? "Final score" : "Total score")}  {total:N0}", message);
-        return ContinueButton(rect, lastRound);
-    }
     // Bounds in the generated front-view skeleton, measured from the top left.
     static readonly Rect[] BoneRegions =
     {
@@ -412,4 +370,123 @@ public sealed class BowlingHud : MonoBehaviour
         GUI.matrix = previous;
         GUI.Label(new Rect(panel.x, panel.yMax - 34f, panel.width, 25f), "BONE CRUSHED", value);
     }
+    StuntHudAction DrawGame(StuntHudState s)
+    {
+        GUI.matrix = Matrix4x4.Scale(Vector3.one * StuntScreen.Scale);
+        Rect safe = Screen.safeArea;
+        float leftEdge = safe.xMin / StuntScreen.Scale + 16f;
+        float rightEdge = safe.xMax / StuntScreen.Scale - 16f;
+        float top = (Screen.height - safe.yMax) / StuntScreen.Scale + 16f;
+        float bottom = (Screen.height - safe.yMin) / StuntScreen.Scale - 16f;
+        Vector2 center = new((leftEdge + rightEdge) * .5f, (top + bottom) * .5f);
+        bool mobile = Application.isMobilePlatform;
+        float force = s.Force;
+
+        if (s.Playing && s.Phase == StuntPhase.Result && Time.time >= s.ShowResultAt && s.Leaderboard != null && s.Leaderboard.Visible)
+        {
+            float popupHeight = Mathf.Min(s.Leaderboard.PreferredHeight, bottom - top);
+            return DrawLeaderboardPopup(s.Leaderboard, new Rect(center.x - Mathf.Min(500f, rightEdge - leftEdge) / 2f, center.y - popupHeight / 2f,
+                Mathf.Min(500f, rightEdge - leftEdge), popupHeight));
+        }
+
+        if (s.Kind == StuntKind.FreeFall) DrawFreeFallScore(leftEdge, top, s.Score, s.Altitude, s.Damage.Count);
+        else DrawScore(leftEdge, top, s.Round, s.Rounds, s.Score,
+            s.Kind == StuntKind.Football ? "GOAL" : s.Kind == StuntKind.Darts ? "TILES" : s.Kind == StuntKind.RingOfFire ? "RINGS" : (s.Kind != StuntKind.Bowling) ? "MAX JUMP" : "PINS DOWN",
+            s.Kind == StuntKind.Football ? s.FootballPoints.ToString() : s.Kind == StuntKind.Darts ? s.DartTilesHit.ToString() : s.Kind == StuntKind.RingOfFire ? $"{s.RingHits}/{s.RingCount}" : (s.Kind != StuntKind.Bowling) ? $"{s.BestJump:0.#} m" : $"{s.RoundHits}/{s.PinCount}");
+        if (s.Kind != StuntKind.FreeFall && s.Phase != StuntPhase.Result && s.Damage.Remaining <= 0f)
+        {
+            if (s.Ejected)
+            {
+                if (!s.Splash) DrawAirSpeed(rightEdge, bottom, s.AirSpeed);
+            }
+            else
+                DrawInstruments(rightEdge, bottom,
+                    s.CarKmh, force);
+        }
+        if (!s.Playing) return StuntHudAction.None;
+
+        if (s.MenuOpen)
+        {
+            DrawPausePanel(center);
+            if (PauseChoice(center, 0, "RESUME")) return StuntHudAction.TogglePause;
+            if (PauseChoice(center, 1, "STUNT SELECT")) return StuntHudAction.MainMenu;
+            return StuntHudAction.None;
+        }
+        if (MenuButton(new Rect(rightEdge - 94f, top, 44f, 44f), true)) return StuntHudAction.Restart;
+        if (MenuButton(new Rect(rightEdge - 44f, top, 44f, 44f), false)) return StuntHudAction.TogglePause;
+        if (s.Kind == StuntKind.FreeFall)
+        {
+            DrawPrompt(new Rect(center.x - 75f, top, 150f, 30f), $"FREE FALL · {s.Round}/{s.Rounds}");
+            if (Time.time < s.FreeFallNoticeUntil) DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), s.FreeFallNotice);
+            if (s.Phase == StuntPhase.Flying && !s.FreeFallLanded && !s.Splash)
+            {
+                DrawDrivePad(StuntScreen.FreeFallPad, s.Stick, StuntScreen.StickTravel);
+                DrawPrompt(new Rect(StuntScreen.FreeFallPad.x - 55f, StuntScreen.FreeFallPad.y + 58f, 110f, 22f), "AIR STEER");
+                int seconds = Mathf.CeilToInt(Mathf.Max(0f, FreeFallCourse.RoundSeconds - s.FlightTime));
+                DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"TIME {seconds / 60}:{seconds % 60:00}");
+            }
+        }
+        if (s.Splash && s.Phase == StuntPhase.Flying)
+            DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");
+        else if (s.Kind == StuntKind.Football && s.Phase == StuntPhase.Flying && Time.time < s.BonusUntil)
+            DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), $"{s.FootballResult} +{s.FootballPoints}");
+        if (!s.Splash && s.Kind == StuntKind.Darts && s.Phase == StuntPhase.Flying && Time.time < s.BonusUntil)
+            DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), $"{s.DartPoints} POINTS");
+        if (s.Kind != StuntKind.FreeFall && !s.Splash && (s.Kind != StuntKind.Bowling) && s.Kind != StuntKind.Darts && s.Kind != StuntKind.Football && s.Ejected && s.Phase == StuntPhase.Flying)
+            DrawPrompt(new Rect(center.x - 64f, top, 128f, 30f), Time.time < s.BonusUntil
+                ? (s.TargetBonus > 0 ? $"TARGET +{s.TargetBonus}" : $"RING +{FireRingCourse.BonusPerRing}") : $"{s.JumpMetres:F1} m");
+        if (s.CanDrive)
+        {
+            string prompt = s.Phase == StuntPhase.Aiming ? "Release to eject" : mobile ? null : "Hold Space to charge force";
+            if (prompt != null)
+                DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), prompt);
+
+            {
+                StuntScreen.ControlRects(out _, out _, out Rect aim);
+                Vector2 origin = s.DriveFinger >= 0 ? s.StickOrigin : new Vector2(leftEdge + 58f, bottom - 58f);
+                if (mobile) DrawDrivePad(origin, s.Stick, StuntScreen.StickTravel);
+                GUI.enabled = s.CanAim || s.Phase == StuntPhase.Aiming;
+                DrawChargeButton(aim, s.Phase == StuntPhase.Aiming ? "RELEASE" : "CHARGE");
+                GUI.enabled = true;
+            }
+        }
+
+        if (s.Kind != StuntKind.FreeFall && s.CanNudge)
+        {
+            if (mobile)
+            {
+                StuntScreen.ControlRects(out Rect left, out Rect right, out _);
+                DrawSteerButton(left, false, s.AirSteer < 0);
+                DrawSteerButton(right, true, s.AirSteer > 0);
+            }
+            else DrawPrompt(new Rect(center.x - 90f, bottom - 30f, 180f, 30f), "Hold A / D to steer");
+        }
+
+        if (s.Playing && !s.MenuOpen && s.Phase == StuntPhase.Flying && s.Damage.Remaining > 0f)
+        {
+            Vector3 hit = s.BoneScreenPoint;
+            Vector2 anchor = new(hit.x / StuntScreen.Scale, (Screen.height - hit.y) / StuntScreen.Scale);
+            DrawBoneBreak(new Vector2(rightEdge - 105f, center.y), s.Damage,
+                hit.z > 0f ? anchor : new Vector2(rightEdge - 105f, center.y));
+        }
+        Vector2 resultCenter = center + Vector2.right * 137f;
+        if (s.Phase == StuntPhase.Result && Time.time >= s.ShowResultAt)
+        {
+            DrawBoneMap(new Rect(center.x - 264f, center.y - 146f, 254f, 326f), s.Damage);
+            DrawRecords(resultCenter, s.Records, s.RecordNotice);
+            if (s.Leaderboard != null && LeaderboardButton(new Rect(center.x - 90f, top + 4f, 180f, 30f)))
+            { return StuntHudAction.OpenRankings; }
+        }
+        float untilGo = s.GoAt - Time.unscaledTime;
+        if (s.Phase == StuntPhase.Countdown || (s.CanDrive && untilGo > -.7f))
+            DrawCountdown(center, untilGo);
+        else if (s.Phase == StuntPhase.Result && Time.time >= s.ShowResultAt && DrawResult(resultCenter, s.Result, s.MatchFinished))
+        { return StuntHudAction.AdvanceRound; }
+
+        if (s.Phase == StuntPhase.Result && Time.time >= s.ShowResultAt && ResultMenuButton(resultCenter))
+        { return StuntHudAction.MainMenu; }
+
+        return StuntHudAction.None;
+    }
+
 }

@@ -14,9 +14,9 @@ public static class CheckBowlingMomentum
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(80);
         const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-        var type = typeof(StuntBowling);
-        object Field(string name) => type.GetField(name, f).GetValue(game);
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+        var type = typeof(StuntManager);
+        object Field(string name) => StuntTestAccess.Get(game, name);
         void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
         var car = (Transform)Field("car");
         var body = (Rigidbody)Field("carBody");

@@ -11,8 +11,8 @@ public static class CheckFireRings
     public static async Task<string> Main()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-        var rims = (LineRenderer[])typeof(StuntBowling).GetField("ringRims", flags).GetValue(game);
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+        var rims = (LineRenderer[])StuntTestAccess.Get(game, "ringRims");
         void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
         Check(rims.Length == 11, "Expected all eleven fire rings");
         Physics.SyncTransforms();
@@ -42,7 +42,7 @@ public static class CheckFireRings
         Check(scoring.Hits == 1, "Hitting the rim incorrectly awarded passage bonus");
 
         object[] rects = { null, null, null };
-        typeof(StuntBowling).GetMethod("TouchControlRects", flags).Invoke(game, rects);
+        typeof(StuntManager).GetMethod("TouchControlRects", flags).Invoke(game, rects);
         var left = (Rect)rects[0]; var right = (Rect)rects[1];
         Check(left.width == 104f && left.height == 92f && right.size == left.size, "Steer touch areas were not enlarged");
         Check(!left.Overlaps(right) && right.xMin - left.xMax == 12f, "Steer buttons overlap");

@@ -72,23 +72,23 @@ public static class CheckOnlineRecovery
             typeof(StuntUgsBackend).GetField("initialized", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(backend, true);
             var online = new StuntOnline(true, backend, false);
             Check(online.PlayerId == id && online.CanSubmit, "Expiration discarded the cached identity");
-            Check(await online.SubmitRoundAsync(StuntMenu.Stunt.Football, 100, 0, null, id, id), "Expired session did not recover for submission");
+            Check(await online.SubmitRoundAsync(StuntKind.Football, 100, 0, null, id, id), "Expired session did not recover for submission");
             Check(signIns == 1 && writes == 1, "Submission did not authenticate before writing");
             authorized = false;
-            Check(await online.ReadPersonalAsync(StuntMenu.Stunt.Football, StuntLeaderboardMetric.Round, id) != null && signIns == 2,
+            Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) != null && signIns == 2,
                 "Expired session did not recover for personal rankings");
             foreach (int place in new[] { 1, 8 })
             {
                 rank = place; failRead = true;
-                Check(await online.ReadPersonalAsync(StuntMenu.Stunt.Football, StuntLeaderboardMetric.Round, id) == null && online.Message.Length > 0, "Read failure missing");
+                Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) == null && online.Message.Length > 0, "Read failure missing");
                 failRead = false;
-                Check(await online.ReadPersonalAsync(StuntMenu.Stunt.Football, StuntLeaderboardMetric.Round, id) != null && online.Message == "", "Successful reload retained the error");
+                Check(await online.ReadPersonalAsync(StuntKind.Football, StuntLeaderboardMetric.Round, id) != null && online.Message == "", "Successful reload retained the error");
             }
             authorized = false; failRestore = true;
-            Check(!await online.SubmitRoundAsync(StuntMenu.Stunt.Football, 100, 0, null, id, id) && writes == 1,
+            Check(!await online.SubmitRoundAsync(StuntKind.Football, 100, 0, null, id, id) && writes == 1,
                 "Failed restoration reported a successful upload");
             failRestore = false;
-            Check(await online.SubmitRoundAsync(StuntMenu.Stunt.Football, 100, 0, null, id, id) && writes == 2,
+            Check(await online.SubmitRoundAsync(StuntKind.Football, 100, 0, null, id, id) && writes == 2,
                 "Failed restoration prevented later recovery");
             id = "different-player";
             bool rejected = false;

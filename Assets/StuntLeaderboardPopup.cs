@@ -8,7 +8,7 @@ public sealed class StuntLeaderboardPopup
     readonly Task<bool> submission;
     readonly StuntLeaderboardPage[] pages = new StuntLeaderboardPage[2];
     int request;
-    public readonly StuntMenu.Stunt Stunt;
+    public readonly StuntKind Stunt;
     public readonly bool MatchFinished;
     public readonly bool LocalRecordSaved;
     public bool Visible = true;
@@ -20,8 +20,8 @@ public sealed class StuntLeaderboardPopup
     public StuntLeaderboardPage Page => pages[Tab];
     public StuntLeaderboardRow Player => Page?.rows.Find(row => row.playerId == playerId);
     public float PreferredHeight => 390f;
-    public bool Measurement => Tab == 0 && StuntOnline.HasMeasurement(Stunt);
-    public StuntLeaderboardPopup(StuntOnline online, StuntMenu.Stunt stunt, string playerId, bool matchFinished, Task<bool> submission, bool localRecordSaved = true)
+    public bool Measurement => Tab == 0 && StuntCatalog.Get(Stunt).HasMeasurement;
+    public StuntLeaderboardPopup(StuntOnline online, StuntKind stunt, string playerId, bool matchFinished, Task<bool> submission, bool localRecordSaved = true)
     {
         this.online = online; Stunt = stunt; this.playerId = playerId; MatchFinished = matchFinished; this.submission = submission;
         LocalRecordSaved = localRecordSaved;
@@ -41,7 +41,7 @@ public sealed class StuntLeaderboardPopup
         {
             // Wait for this result's write so the read reflects the updated personal best.
             SubmissionFailed = !await submission;
-            var page = await online.ReadPersonalAsync(Stunt, tab == 0 ? StuntOnline.PrimaryMetric(Stunt) : StuntLeaderboardMetric.Match, playerId);
+            var page = await online.ReadPersonalAsync(Stunt, tab == 0 ? StuntCatalog.Get(Stunt).PrimaryMetric : StuntLeaderboardMetric.Match, playerId);
             if (current != request) return;
             pages[tab] = page;
             if (page == null) Error = online.PlayerId != playerId ? "Sign in again to see your global place." : online.Message;

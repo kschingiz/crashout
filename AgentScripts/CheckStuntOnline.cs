@@ -50,20 +50,20 @@ public static class CheckStuntOnline
             var fake=new Backend();var online=new StuntOnline(true,fake);await online.RestoreAsync();
             string guest=online.PlayerId,name=online.PlayerName;Check(online.CanSubmit&&!online.IsSignedIn,"Guest session cannot submit");
             await online.RestoreAsync();Check(online.PlayerId==guest&&online.PlayerName==name,"Guest identity/name changed across restoration");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,guest,guest);Check(fake.writes==2,"Guest jump and match were not submitted");
-            Check((await online.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)).rows.Count==8,"Guest browsing failed");
+            await online.SubmitRoundAsync(StuntKind.LongJump,500,200,1500,guest,guest);Check(fake.writes==2,"Guest jump and match were not submitted");
+            Check((await online.ReadAsync(StuntKind.Football,StuntLeaderboardMetric.Round,0)).rows.Count==8,"Guest browsing failed");
             int version=online.IdentityVersion;Check(await online.SignInAsync()&&online.IsSignedIn&&online.PlayerId==guest&&online.IdentityVersion==version,"Linking replaced the guest identity");
             Check(await online.RenameAsync("CrashChampion")&&online.PlayerName.StartsWith("CrashChampion")&&online.PlayerId==guest,"Renaming changed player identity");
             Check(!await online.RenameAsync("bad name")&&!await online.RenameAsync("<b>name</b>"),"Invalid public name accepted");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.LongJump,500,200,1500,guest,null);Check(fake.writes==3,"Ineligible match was submitted");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,1500,null,null);Check(fake.writes==3,"Offline records uploaded retroactively");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,float.NaN,0,null,guest,guest);Check(fake.writes==3,"Invalid score uploaded");
-            fake.fail=true;await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3&&online.Message=="Global score couldn't be sent.","Failed upload message missing or claims a local save");fake.fail=false;
+            await online.SubmitRoundAsync(StuntKind.LongJump,500,200,1500,guest,null);Check(fake.writes==3,"Ineligible match was submitted");
+            await online.SubmitRoundAsync(StuntKind.Football,500,0,1500,null,null);Check(fake.writes==3,"Offline records uploaded retroactively");
+            await online.SubmitRoundAsync(StuntKind.Football,float.NaN,0,null,guest,guest);Check(fake.writes==3,"Invalid score uploaded");
+            fake.fail=true;await online.SubmitRoundAsync(StuntKind.Football,500,0,null,guest,guest);Check(fake.writes==3&&online.Message=="Global score couldn't be sent.","Failed upload message missing or claims a local save");fake.fail=false;
             await online.SignOutAsync();Check(!online.IsSignedIn&&online.CanSubmit&&online.PlayerId!=guest&&online.IdentityVersion>version,"Sign-out did not switch to a guest");
-            await online.SubmitRoundAsync(StuntMenu.Stunt.Football,500,0,null,guest,guest);Check(fake.writes==3,"Score crossed identities");
+            await online.SubmitRoundAsync(StuntKind.Football,500,0,null,guest,guest);Check(fake.writes==3,"Score crossed identities");
             fake.waitForCancel=true;var login=online.SignInAsync();online.CancelSignIn();Check(!await login&&!online.IsSignedIn&&online.CanSubmit,"Canceled login disabled guest submissions");fake.waitForCancel=false;
             fake.existingAccount=true;fake.failAfterLink=true;Check(await online.SignInAsync()&&online.PlayerId=="existing-account"&&online.Message.Contains("guest profile"),"Existing account switch hid separate guest records");
-            var disabled=new StuntOnline(false,null);Check(await disabled.ReadAsync(StuntMenu.Stunt.Football,StuntLeaderboardMetric.Round,0)==null&&!await disabled.SignInAsync()&&!disabled.CanSubmit,"Unconfigured services fabricated availability");
+            var disabled=new StuntOnline(false,null);Check(await disabled.ReadAsync(StuntKind.Football,StuntLeaderboardMetric.Round,0)==null&&!await disabled.SignInAsync()&&!disabled.CanSubmit,"Unconfigured services fabricated availability");
             Check(disabled.PlayerName==new StuntOnline(false,null).PlayerName,"Offline guest name isn't persistent");
             return "PASS: guest submissions, stable identity/name, linked identity preserved, public rename, logout to guest, cancellation, offline fallback, identity gates and existing-account notice";
         }
@@ -81,7 +81,7 @@ public static class CheckStuntOnline
             string id=online.PlayerId;Check(online.CanSubmit&&!online.IsSignedIn,"Guest-only release cannot submit");
             Check(!await online.SignInAsync()&&!await online.RenameAsync("Champion"),"Deferred account actions succeeded");
             await online.SignOutAsync();Check(backend.accountCalls==0&&online.PlayerId==id,"Blocked account actions changed guest identity");
-            Check(await online.SubmitRoundAsync(StuntMenu.Stunt.Football,100,0,null,id,id)&&backend.writes==1,"Guest-only submission blocked");
+            Check(await online.SubmitRoundAsync(StuntKind.Football,100,0,null,id,id)&&backend.writes==1,"Guest-only submission blocked");
             for(int cachedLinked=0;cachedLinked<2;cachedLinked++)
             {
                 if(cachedLinked==1)await backend.SignInAsync(CancellationToken.None);
@@ -154,16 +154,16 @@ public static class CheckStuntOnline
                 for(int round=1;round<=3;round++)
                 {
                     if(scenario==3&&round==1)await online.RestoreAsync();
-                    var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);
+                    var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var type=typeof(StuntManager);
                     var phase=type.GetField("phase",F);phase.SetValue(game,Enum.Parse(phase.FieldType,"Flying"));
-                    var football=(FootballCourse)type.GetField("football",F).GetValue(game);typeof(FootballCourse).GetProperty("Points").SetValue(football,100);
+                    var football=(FootballCourse)StuntTestAccess.Get(game, "football");typeof(FootballCourse).GetProperty("Points").SetValue(football,100);
                     type.GetMethod("FinishShot",F).Invoke(game,null);
-                    Check(type.GetField("resultLeaderboard",F).GetValue(game)!=null,"Guest/signed-in result popup missing");
+                    Check(StuntTestAccess.Get(game, "resultLeaderboard")!=null,"Guest/signed-in result popup missing");
                     int count=backend.writes;type.GetMethod("FinishShot",F).Invoke(game,null);Check(backend.writes==count,"Duplicate FinishShot uploaded twice");
                     if(round<3)
                     {
                         if(round==1&&(scenario==1||scenario==2)){backend.existingAccount=scenario==2;await online.SignInAsync();}
-                        type.GetMethod("HandleRankingChoice",F).Invoke(game,new object[]{BowlingHud.RankingChoice.Play});await Task.Delay(160);
+                        type.GetMethod("HandleHudAction",F).Invoke(game,new object[]{StuntHudAction.AdvanceRound});await Task.Delay(160);
                     }
                 }
                 Check(backend.writes-before==(scenario==2?3:4)&&backend.matches-matches==(scenario==2?0:1),"Guest/linked/account-switch/late-session match eligibility failed");

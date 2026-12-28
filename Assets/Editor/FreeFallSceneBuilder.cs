@@ -15,8 +15,8 @@ public static class FreeFallSceneBuilder
         const string folder="Assets/FreeFall";
         if(!AssetDatabase.IsValidFolder(folder))AssetDatabase.CreateFolder("Assets","FreeFall");
         var darts=EditorSceneManager.OpenScene("Assets/Darts.unity",OpenSceneMode.Additive);
-        var source=darts.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<StuntBowling>()).Single();
-        var sourceSettings=new SerializedObject(source);
+        var source=darts.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<StuntManager>()).Single();
+        var sourceSettings=new SerializedObject(source.GetComponent<StuntDarts>());
         var board=Object.Instantiate(((Transform)sourceSettings.FindProperty("dartboard").objectReferenceValue).gameObject);
         SceneManager.MoveGameObjectToScene(board,darts);
         board.name="Free Fall dartboard";
@@ -37,9 +37,9 @@ public static class FreeFallSceneBuilder
 
         var scene=EditorSceneManager.OpenScene("Assets/RingOfFire.unity");
         EditorSceneManager.SaveScene(scene,"Assets/FreeFall.unity");
-        var game=Object.FindAnyObjectByType<StuntBowling>();var state=new SerializedObject(game);
+        var game=Object.FindAnyObjectByType<StuntManager>();var state=new SerializedObject(game);var inherited=game.GetComponent<StuntRingOfFire>();var eventState=new SerializedObject(inherited);
         ((LineRenderer)state.FindProperty("arc").objectReferenceValue).transform.SetParent(game.transform,true);
-        var first=(LineRenderer)state.FindProperty("ringRims").GetArrayElementAtIndex(0).objectReferenceValue;
+        var first=(LineRenderer)eventState.FindProperty("ringRims").GetArrayElementAtIndex(0).objectReferenceValue;
         var ring=Object.Instantiate(first.gameObject);ring.name="Free Fall ring";
         foreach(Transform child in ring.transform.Cast<Transform>().ToArray())if(!child.GetComponent<ParticleSystem>())Object.DestroyImmediate(child.gameObject);
         ring.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(90,0,0));
@@ -71,7 +71,7 @@ public static class FreeFallSceneBuilder
         SetObstacle(crate.AddComponent<FreeFallObstacle>(),FreeFallObstacle.Type.Crate,pieces);
         var cratePrefab=PrefabUtility.SaveAsPrefabAsset(crate,folder+"/Crate.prefab");Object.DestroyImmediate(crate);
         var floor=(BoxCollider)state.FindProperty("runwayFloor").objectReferenceValue;
-        var landing=(Transform)state.FindProperty("landingTarget").objectReferenceValue;
+        var landing=(Transform)eventState.FindProperty("landingTarget").objectReferenceValue;
         var car=(Transform)state.FindProperty("car").objectReferenceValue;
         foreach(var root in scene.GetRootGameObjects())
         {
@@ -102,9 +102,11 @@ public static class FreeFallSceneBuilder
         var course=new GameObject("Free Fall course").AddComponent<FreeFallCourse>();var courseSettings=new SerializedObject(course);
         courseSettings.FindProperty("ringPrefab").objectReferenceValue=ringPrefab;courseSettings.FindProperty("dartPrefab").objectReferenceValue=boardPrefab;
         courseSettings.FindProperty("cratePrefab").objectReferenceValue=cratePrefab;courseSettings.FindProperty("target").objectReferenceValue=landing;courseSettings.ApplyModifiedPropertiesWithoutUndo();
-        state.Update();state.FindProperty("freeFall").objectReferenceValue=course;
-        foreach(string field in new[]{"jumpCourse","distanceOrigin","dartboard","football"})state.FindProperty(field).objectReferenceValue=null;
-        foreach(string field in new[]{"ringRims","pins","breakableCrates","crateSkins","glassChips"})state.FindProperty(field).arraySize=0;
+        Object.DestroyImmediate(inherited);
+        var stuntState=new SerializedObject(game.gameObject.AddComponent<StuntFreeFall>());
+        stuntState.FindProperty("freeFall").objectReferenceValue=course;stuntState.ApplyModifiedPropertiesWithoutUndo();
+        state.Update();
+        foreach(string field in new[]{"breakableCrates","crateSkins","glassChips"})state.FindProperty(field).arraySize=0;
         state.ApplyModifiedPropertiesWithoutUndo();
         RenderSettings.fogStartDistance=600f;RenderSettings.fogEndDistance=4000f;
         var camera=(Camera)state.FindProperty("cam").objectReferenceValue;camera.farClipPlane=5000f;

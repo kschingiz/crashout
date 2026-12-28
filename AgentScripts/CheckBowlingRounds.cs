@@ -9,14 +9,35 @@ public static class CheckBowlingRounds
 {
     public static async Task<string> Main()
     {
+        var records = typeof(StuntRecords).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var online = typeof(StuntOnline).GetField("shared", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousRecords = records.GetValue(null);
+        var previousOnline = online.GetValue(null);
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "crashout-bowling-check-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            records.SetValue(null, new StuntRecords(System.IO.Path.Combine(folder, "records.json")));
+            online.SetValue(null, new StuntOnline(false, null));
+            return await CheckRounds();
+        }
+        finally
+        {
+            records.SetValue(null, previousRecords);
+            online.SetValue(null, previousOnline);
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+        }
+    }
+
+    static async Task<string> CheckRounds()
+    {
         var load=SceneManager.LoadSceneAsync("Bowling");
         while(!load.isDone)await Task.Delay(20);
         await Task.Delay(80);
         const BindingFlags f=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
-        var type=typeof(StuntBowling);
-        var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-        object Field(string name)=>type.GetField(name,f).GetValue(game);
-        void Run(string name,params object[] args)=>type.GetMethod(name,f).Invoke(game,args);
+        var type=typeof(StuntManager);
+        var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+        object Field(string name)=>StuntTestAccess.Get(game, name);
+        void Run(string name,params object[] args)=>StuntTestAccess.Run(game, name, args);
         void Check(bool pass,string message){if(!pass)throw new Exception(message);}
         void Phase(string value){var field=type.GetField("phase",f);field.SetValue(game,Enum.Parse(field.FieldType,value));}
         Rigidbody[] Pins()=>(Rigidbody[])Field("pins");
@@ -26,8 +47,8 @@ public static class CheckBowlingRounds
             for(int i=0;i<60;i++)
             {
                 await Task.Delay(30);
-                var next=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-                if(next&&next!=game&&(int)type.GetField("round",f).GetValue(next)==round&&type.GetField("pinsInRound",f).GetValue(next)!=null){game=next;return;}
+                var next=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+                if(next&&next!=game&&(int)StuntTestAccess.Get(next, "round")==round&&StuntTestAccess.Get(next, "pinsInRound")!=null){game=next;return;}
             }
             throw new Exception("Round reload did not finish");
         }

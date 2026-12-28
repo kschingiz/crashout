@@ -18,9 +18,12 @@ public static class FootballSceneBuilder
             throw new InvalidOperationException("Save the current scene before building Football.");
         var scene = EditorSceneManager.OpenScene("Assets/LongJump.unity");
         EditorSceneManager.SaveScene(scene, "Assets/Football.unity");
-        var game = UnityEngine.Object.FindFirstObjectByType<StuntBowling>();
+        var game = UnityEngine.Object.FindFirstObjectByType<StuntManager>();
         var settings = new SerializedObject(game);
-        Transform lip = (Transform)settings.FindProperty("distanceOrigin").objectReferenceValue;
+        var inherited = game.GetComponent<StuntLongJump>();
+        Transform lip = (Transform)new SerializedObject(inherited).FindProperty("distanceOrigin").objectReferenceValue;
+        UnityEngine.Object.DestroyImmediate(inherited);
+        var eventSettings = new SerializedObject(game.gameObject.AddComponent<StuntFootball>());
         var floor = (BoxCollider)settings.FindProperty("runwayFloor").objectReferenceValue;
         float ground = floor.bounds.max.y;
         var roadScale = floor.transform.localScale;
@@ -33,7 +36,7 @@ public static class FootballSceneBuilder
         root.position = new Vector3(0, ground, lip.position.z + 240f);
         root.localScale = Vector3.one * 1.5f;
         var course = root.gameObject.AddComponent<FootballCourse>();
-        settings.FindProperty("football").objectReferenceValue = course;
+        eventSettings.FindProperty("football").objectReferenceValue = course;
         var fence = (Transform)settings.FindProperty("fence").objectReferenceValue;
         fence.position = root.position - Vector3.forward * 150f;
         fence.gameObject.SetActive(true);
@@ -44,15 +47,7 @@ public static class FootballSceneBuilder
             if (barrier.name is "Left Arena Barrier" or "Right Arena Barrier")
                 barrier.position = new Vector3(Mathf.Sign(barrier.position.x) * 30f, barrier.position.y, barrier.position.z);
         settings.ApplyModifiedPropertiesWithoutUndo();
-        var pins=settings.FindProperty("pins");
-        for(int i=0;i<pins.arraySize;i++)
-        {
-            var pin=(Rigidbody)pins.GetArrayElementAtIndex(i).objectReferenceValue;
-            if(pin) pin.gameObject.SetActive(false);
-        }
-        settings.Update();
-        settings.FindProperty("pins").arraySize = 0;
-        settings.ApplyModifiedPropertiesWithoutUndo();
+        eventSettings.ApplyModifiedPropertiesWithoutUndo();
         // Retain the dockyard environment without the long-jump markings.
         foreach (var text in UnityEngine.Object.FindObjectsByType<TextMeshPro>(FindObjectsSortMode.None))
             if (text.text.Trim().EndsWith(" m")) text.gameObject.SetActive(false);

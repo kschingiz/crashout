@@ -28,7 +28,7 @@ public sealed class FreeFallCourse : MonoBehaviour
     public float NoticeUntil { get; private set; }
     public IReadOnlyList<FreeFallObstacle> Obstacles => obstacles;
 
-    internal void Prepare(StuntBowling game, IReadOnlyList<Rigidbody> bodies, Rigidbody chest, Action<Collider> ignoreCollision, Action<string, int> onAward, Action<float> onLanding)
+    internal void Prepare(StuntManager game, IReadOnlyList<Rigidbody> bodies, Rigidbody chest, Action<Collider> ignoreCollision, Action<string, int> onAward, Action<float> onLanding)
     {
         torso = chest;
         foreach (var body in bodies) { player.Add(body); totalMass += body.mass; }

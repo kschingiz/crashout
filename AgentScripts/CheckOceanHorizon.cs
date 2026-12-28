@@ -18,8 +18,8 @@ public static class CheckOceanHorizon
             var load = SceneManager.LoadSceneAsync(scene);
             while (!load.isDone) await Task.Delay(20);
             await Task.Delay(120);
-            var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
-            var camera = (Camera)typeof(StuntBowling).GetField("cam", flags).GetValue(game);
+            var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
+            var camera = (Camera)typeof(StuntManager).GetField("cam", flags).GetValue(game);
             var water = GameObject.Find("Harbor basin").GetComponent<Renderer>();
             var properties = new MaterialPropertyBlock();
             water.GetPropertyBlock(properties);
@@ -31,7 +31,7 @@ public static class CheckOceanHorizon
                 throw new Exception("Water does not use its scene panorama: " + scene);
             game.enabled = false;
             if (scene != "LongJump" && scene != "HighJump") continue;
-            float level = (float)typeof(StuntBowling).GetProperty("WaterLevel", flags).GetValue(game);
+            float level = (float)typeof(StuntManager).GetProperty("WaterLevel", flags).GetValue(game);
             var target = new RenderTexture(512, 256, 24);
             var texture = new Texture2D(512, 256, TextureFormat.RGB24, false);
             var previousTarget = camera.targetTexture;

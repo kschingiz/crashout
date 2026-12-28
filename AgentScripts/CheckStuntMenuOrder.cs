@@ -14,7 +14,7 @@ public static class CheckStuntMenuOrder
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(100);
         var expected = new[] { "FOOTBALL", "HIGH JUMP", "LONG JUMP", "BOWLING", "DARTS", "RING OF FIRE" };
-        var stunts = new[] { StuntMenu.Stunt.Football, StuntMenu.Stunt.HighJump, StuntMenu.Stunt.LongJump, StuntMenu.Stunt.Bowling, StuntMenu.Stunt.Darts, StuntMenu.Stunt.RingOfFire };
+        var stunts = new[] { StuntKind.Football, StuntKind.HighJump, StuntKind.LongJump, StuntKind.Bowling, StuntKind.Darts, StuntKind.RingOfFire };
         for (int i = 0; i < expected.Length; i++)
         {
             var cards = GameObject.Find("Stunt cards").transform;

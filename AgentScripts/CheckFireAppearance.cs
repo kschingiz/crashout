@@ -10,7 +10,7 @@ public static class CheckFireAppearance
     public static async Task<string> Main()
     {
         var camera=Camera.main;
-        UnityEngine.Object.FindAnyObjectByType<StuntBowling>().enabled=false;
+        UnityEngine.Object.FindAnyObjectByType<StuntManager>().enabled=false;
         foreach(var body in UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))body.isKinematic=true;
         var particles=UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
         var rings=particles.Where(p=>p.name=="Flames").ToArray();

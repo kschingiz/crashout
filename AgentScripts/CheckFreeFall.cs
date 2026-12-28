@@ -24,14 +24,14 @@ public static class CheckFreeFall
         try
         {
             var load=SceneManager.LoadSceneAsync("FreeFall");while(!load.isDone)await Task.Delay(20);await Task.Delay(100);
-            var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var type=typeof(StuntBowling);
-            type.GetField("goAt",F).SetValue(game,Time.unscaledTime-1f);
+            var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var type=typeof(StuntManager);
+            StuntTestAccess.Set(game, "goAt", Time.unscaledTime-1f);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(type.GetField("phase",F).GetValue(game).ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
+            while(StuntTestAccess.Get(game, "phase").ToString()!="Result"&&timer.ElapsedMilliseconds<90000)await Task.Delay(30);
             var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
-            if(type.GetField("phase",F).GetValue(game).ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
+            if(StuntTestAccess.Get(game, "phase").ToString()!="Result"||!course.Landed)throw new Exception("Unassisted full descent stalled before the ground/result");
             if(course.Obstacles.Count!=FreeFallCourse.Layers*2)throw new Exception("Obstacle count grew during the descent");
-            float elapsed=(float)type.GetField("flightTime",F).GetValue(game);
+            float elapsed=(float)StuntTestAccess.Get(game, "flightTime");
             if(elapsed<58f||elapsed>70f)throw new Exception("Descent duration outside minute-long range: "+elapsed);
             return $"PASS: {elapsed:0.0}s game-time; natural minute-long descent reached ground and results in {timer.ElapsedMilliseconds/1000f:0.0}s; score {course.Score}, landing distance {course.LandingDistance:0.0}m; {course.Obstacles.Count} pooled obstacles";
         }
@@ -44,16 +44,16 @@ public static class CheckFreeFall
         var shared=typeof(StuntRecords).GetField("shared",BindingFlags.Static|BindingFlags.NonPublic);var previous=shared.GetValue(null);
         string folder=Path.Combine(Path.GetTempPath(),"crashout-freefall-"+Guid.NewGuid().ToString("N"));
         shared.SetValue(null,new StuntRecords(Path.Combine(folder,"records.json")));
-        var type=typeof(StuntBowling);
+        var type=typeof(StuntManager);
         void Check(bool value,string message){if(!value)throw new Exception(message);}
-        object Get(StuntBowling g,string name)=>type.GetField(name,F).GetValue(g);
-        void Set(StuntBowling g,string name,object value)=>type.GetField(name,F).SetValue(g,value);
-        void Run(StuntBowling g,string method,params object[] args)=>type.GetMethod(method,F).Invoke(g,args);
-        string Phase(StuntBowling g)=>Get(g,"phase").ToString();
+        object Get(StuntManager g,string name)=>StuntTestAccess.Get(g, name);
+        void Set(StuntManager g,string name,object value)=>StuntTestAccess.Set(g, name, value);
+        void Run(StuntManager g,string method,params object[] args)=>StuntTestAccess.Run(g, method, args);
+        string Phase(StuntManager g)=>Get(g,"phase").ToString();
         try
         {
             var load=SceneManager.LoadSceneAsync("FreeFall");while(!load.isDone)await Task.Delay(20);await Task.Delay(200);
-            var game=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            var game=UnityEngine.Object.FindAnyObjectByType<StuntManager>();var course=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
             var rig=Get(game,"driver");Check(rig!=null,"Free Fall did not initialize");
             var bodies=((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies").GetValue(rig)).Cast<Rigidbody>().ToArray();
             var chest=(Rigidbody)rig.GetType().GetProperty("ChestBody").GetValue(rig);
@@ -126,9 +126,9 @@ public static class CheckFreeFall
             Check(Phase(game)=="Result"&&course.Landed,"Physical landing did not finish round");
             Check(course.LandingScore==500&&Mathf.Abs((float)Get(game,"totalScore")-(1350+physicalDart))<.01,"Landing/round total incorrect");
             Check(bodies.All(b=>b.isKinematic),"Result ragdoll did not freeze");
-            var record=StuntRecords.Shared.Get(StuntMenu.Stunt.FreeFall);Check(record.hasRound&&record.bestRoundScore==1350+physicalDart&&!record.hasMatch,"Free Fall local record incorrect");
+            var record=StuntRecords.Shared.Get(StuntKind.FreeFall);Check(record.hasRound&&record.bestRoundScore==1350+physicalDart&&!record.hasMatch,"Free Fall local record incorrect");
             var positions=course.Obstacles.Select(o=>o.transform.position).ToArray();Run(game,"AdvanceRound");
-            await Task.Delay(250);var next=UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
+            await Task.Delay(250);var next=UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             Check((int)Get(next,"round")==2,"Next round did not carry score");
             Check((int)poseField.GetValue(null)!=startingPose,"Next round repeated the starting pose");
             var nextCourse=UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();Check(nextCourse.Obstacles.Where((o,i)=>o.transform.position!=positions[i]).Any(),"Next round reused identical obstacle positions");

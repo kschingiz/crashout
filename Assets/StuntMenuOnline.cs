@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -68,7 +67,7 @@ public sealed partial class StuntMenu
     }
     void OpenLeaderboard(bool reset = true)
     {
-        if (reset) { boardStunt = Array.IndexOf(stuntOrder, SelectedStunt); metric = StuntOnline.PrimaryMetric(SelectedStunt); boardOffset = 0; }
+        if (reset) { boardStunt = stuntOrder.IndexOf(SelectedStunt); metric = StuntCatalog.Get(SelectedStunt).PrimaryMetric; boardOffset = 0; }
         LoadLeaderboard();
     }
     async void LoadLeaderboard()
@@ -84,17 +83,13 @@ public sealed partial class StuntMenu
     }
     void ChangeLeaderboard(int direction)
     {
-        boardStunt = (boardStunt + direction + stuntOrder.Length) % stuntOrder.Length;
-        if (metric != StuntLeaderboardMetric.Match) metric = StuntOnline.PrimaryMetric(stuntOrder[boardStunt]);
+        boardStunt = (boardStunt + direction + stuntOrder.Count) % stuntOrder.Count;
+        if (metric != StuntLeaderboardMetric.Match) metric = StuntCatalog.Get(stuntOrder[boardStunt]).PrimaryMetric;
         boardOffset = 0; LoadLeaderboard();
     }
     void DrawOnline(Page next)
     {
         var online = StuntOnline.Shared;
-        Plate("SteelRail", 960, 40, 5000, 80);
-        Plate("SteelRail", 960, 1058, 5000, 44);
-        Plate("CrashoutLogo", 85, 44, 80, 80);
-        Plate("Wordmark", 293, 49, 320, 78);
         if (next == Page.SignIn)
         {
             bool guestOnly = !online.AccountFeaturesEnabled;
@@ -144,15 +139,15 @@ public sealed partial class StuntMenu
         OnlineButton("ACCOUNT", 1745, 100, 258, () => OpenSignIn(Page.Leaderboard));
         Label("GLOBAL LEADERBOARD", 960, 140, 1400, 120, 89);
         OnlineButton("<", 430, 270, 100, () => ChangeLeaderboard(-1));
-        Label(stuntNames[(int)stuntOrder[boardStunt]], 960, 270, 840, 85, 64);
+        Label(StuntCatalog.Get(stuntOrder[boardStunt]).Title, 960, 270, 840, 85, 64);
         OnlineButton(">", 1490, 270, 100, () => ChangeLeaderboard(1));
-        var metrics = new[] { StuntOnline.PrimaryMetric(stuntOrder[boardStunt]), StuntLeaderboardMetric.Match };
+        var metrics = new[] { StuntCatalog.Get(stuntOrder[boardStunt]).PrimaryMetric, StuntLeaderboardMetric.Match };
         for (int i = 0; i < metrics.Length; i++)
         {
             var value = metrics[i]; float x = 960 + (i - (metrics.Length - 1) / 2f) * 440;
             var button = Plate(value == metric ? "OrangeTab" : "DarkTab", x, 365, 420, 72);
             Click(button, () => { metric = value; boardOffset = 0; LoadLeaderboard(); });
-            Label(value == StuntLeaderboardMetric.Round ? "BEST ROUND" : value == StuntLeaderboardMetric.Match ? "3-ROUND TOTAL" : "BEST JUMP", x, 363, 380, 64, 38);
+            Label(StuntCatalog.MetricTitle(value), x, 363, 380, 64, 38);
         }
         Plate("DarkTab", 960, 633, 1440, 440);
         Label("RANK", 370, 445, 160, 54, 33);
@@ -167,7 +162,7 @@ public sealed partial class StuntMenu
                 var name = Label((string.IsNullOrWhiteSpace(row.name) ? "PLAYER" : row.name) + (row.playerId == online.PlayerId ? "  · YOU" : ""), 880, y, 770, 43, 37);
                 if (row.playerId == online.PlayerId) name.color = new Color(1f, .72f, .3f);
                 name.richText = false; name.alignment = TextAlignmentOptions.Left; name.overflowMode = TextOverflowModes.Truncate;
-                Label(row.score.ToString(metric == StuntLeaderboardMetric.Measurement ? "0.0" : "0.#", CultureInfo.InvariantCulture), 1450, y, 270, 43, 37);
+                Label(StuntCatalog.FormatScore(row.score, metric == StuntLeaderboardMetric.Measurement), 1450, y, 270, 43, 37);
             }
         }
         if (!string.IsNullOrEmpty(boardMessage)) Label(boardMessage, 960, 630, 1200, 160, 43);

@@ -10,11 +10,11 @@ public static class PlayBoneDamage
         var load = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("Bowling");
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(80);
-        var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        Type type = typeof(StuntBowling);
-        object Field(string name) => type.GetField(name, flags).GetValue(game);
-        void Run(string name, params object[] args) => type.GetMethod(name, flags).Invoke(game, args);
+        Type type = typeof(StuntManager);
+        object Field(string name) => StuntTestAccess.Get(game, name);
+        void Run(string name, params object[] args) => StuntTestAccess.Run(game, name, args);
         void Check(bool value, string message) { if (!value) throw new Exception(message); }
         Run("Launch", 1f);
         var contacts = UnityEngine.Object.FindObjectsByType<StuntBoneContact>(FindObjectsSortMode.None);

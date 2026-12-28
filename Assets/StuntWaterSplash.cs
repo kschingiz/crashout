@@ -10,6 +10,27 @@ public sealed class StuntWaterSplash : MonoBehaviour
     float surface, startedAt;
     public bool Finished => Time.time - startedAt >= Duration;
 
+    internal static Renderer PrepareSurface(bool skydiving)
+    {
+        var harborWater = GameObject.Find("Harbor basin").GetComponent<Renderer>();
+        Vector3 waterScale = harborWater.transform.localScale;
+        float waterSize = skydiving ? 12000f : 4000f;
+        harborWater.transform.localScale = new Vector3(waterScale.x * waterSize / harborWater.bounds.size.x,
+            waterScale.y, waterScale.z * waterSize / harborWater.bounds.size.z);
+        var skybox = RenderSettings.skybox;
+        if (skybox && skybox.HasProperty("_Tex") && skybox.GetTexture("_Tex") is Cubemap panorama)
+        {
+            var ocean = new MaterialPropertyBlock();
+            harborWater.GetPropertyBlock(ocean);
+            ocean.SetTexture("_Tex", panorama);
+            ocean.SetColor("_Tint", skybox.GetColor("_Tint"));
+            ocean.SetFloat("_Exposure", skybox.GetFloat("_Exposure"));
+            ocean.SetFloat("_Rotation", skybox.GetFloat("_Rotation"));
+            harborWater.SetPropertyBlock(ocean);
+        }
+        return harborWater;
+    }
+
     public static StuntWaterSplash Create(IReadOnlyList<Rigidbody> bodies, Vector3 point, float surface, Material particles)
     {
         var splash = new GameObject("Ragdoll water splash").AddComponent<StuntWaterSplash>();

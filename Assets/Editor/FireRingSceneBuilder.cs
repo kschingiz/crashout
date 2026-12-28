@@ -12,8 +12,9 @@ public static class FireRingSceneBuilder
         if (EditorApplication.isPlaying || UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
             throw new InvalidOperationException("Save the scene and exit Play mode before rebuilding.");
         var scene = EditorSceneManager.OpenScene("Assets/RingOfFire.unity");
-        var settings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<StuntBowling>());
-        var rims = settings.FindProperty("ringRims");
+        var settings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<StuntManager>());
+        var eventSettings = new SerializedObject(UnityEngine.Object.FindFirstObjectByType<StuntRingOfFire>());
+        var rims = eventSettings.FindProperty("ringRims");
         var first = (LineRenderer)rims.GetArrayElementAtIndex(0).objectReferenceValue;
         var steel = first.transform.Find("Ring arm").GetComponent<Renderer>().sharedMaterial;
         var template = UnityEngine.Object.Instantiate(first.gameObject);
@@ -76,7 +77,7 @@ public static class FireRingSceneBuilder
         fence.position = new Vector3(0, 0, 12);
         fence.gameObject.SetActive(true);
         foreach (var collider in fence.GetComponentsInChildren<Collider>(true)) collider.enabled = true;
-        var origin = (Transform)settings.FindProperty("distanceOrigin").objectReferenceValue;
+        var origin = (Transform)eventSettings.FindProperty("distanceOrigin").objectReferenceValue;
         origin.position = fence.position;
         foreach (Transform child in origin) child.gameObject.SetActive(false);
 
@@ -106,7 +107,7 @@ public static class FireRingSceneBuilder
             }
         }
         UnityEngine.Object.DestroyImmediate(template);
-        var landing = (Transform)settings.FindProperty("landingTarget").objectReferenceValue;
+        var landing = (Transform)eventSettings.FindProperty("landingTarget").objectReferenceValue;
         float landingTime = (up + Mathf.Sqrt(up * up + 2 * gravity * launchHeight)) / gravity;
         landing.position = new Vector3(0, .03f, fence.position.z + forward * landingTime);
         var oldFrame = GameObject.Find("End wall steel frame");
@@ -116,6 +117,7 @@ public static class FireRingSceneBuilder
             Beam(frame, "Wall upright", new Vector3(x, 0, 208.8f), new Vector3(x, 16.3f, 208.8f), .35f, steel);
         foreach (float y in new[] { .3f, 8f, 16.2f })
             Beam(frame, "Wall crossbeam", new Vector3(-14.2f, y, 208.8f), new Vector3(14.2f, y, 208.8f), .35f, steel);
+        eventSettings.ApplyModifiedPropertiesWithoutUndo();
         settings.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

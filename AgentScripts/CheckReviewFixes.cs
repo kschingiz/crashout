@@ -10,17 +10,17 @@ using UnityEngine.SceneManagement;
 public static class CheckReviewFixes
 {
     const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-    static readonly Type GameType = typeof(StuntBowling);
-    static object Get(StuntBowling game, string name) => GameType.GetField(name, F).GetValue(game);
-    static void Set(StuntBowling game, string name, object value) => GameType.GetField(name, F).SetValue(game, value);
-    static void Run(StuntBowling game, string name, params object[] args) => GameType.GetMethod(name, F).Invoke(game, args);
+    static readonly Type GameType = typeof(StuntManager);
+    static object Get(StuntManager game, string name) => StuntTestAccess.Get(game, name);
+    static void Set(StuntManager game, string name, object value) => StuntTestAccess.Set(game, name, value);
+    static void Run(StuntManager game, string name, params object[] args) => StuntTestAccess.Run(game, name, args);
     static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-    static async Task<StuntBowling> Load(string name)
+    static async Task<StuntManager> Load(string name)
     {
         var load = SceneManager.LoadSceneAsync(name);
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(100);
-        var game = UnityEngine.Object.FindAnyObjectByType<StuntBowling>();
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         game.enabled = false;
         return game;
     }
@@ -81,7 +81,7 @@ public static class CheckReviewFixes
             typeof(FootballCourse).GetProperty("Points", F).SetValue(Get(failure, "football"), 100);
             Run(failure, "FinishShot");
             Check((string)Get(failure, "recordNotice") == "Couldn't save this result on your device.", "Local result hides save failure");
-            Check(StuntRecords.Shared.Summary(StuntMenu.Stunt.Football) == "", "Failed first save fabricated a record");
+            Check(StuntRecords.Shared.Summary(StuntKind.Football) == "", "Failed first save fabricated a record");
             var popup = (StuntLeaderboardPopup)Get(failure, "resultLeaderboard");
             Check(popup != null && !popup.LocalRecordSaved && !popup.SubmissionFailed, "Ranking popup confuses local save failure with upload failure");
 
