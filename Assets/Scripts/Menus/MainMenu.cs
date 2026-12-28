@@ -87,6 +87,7 @@ public sealed partial class MainMenu : MonoBehaviour
 
     void Update()
     {
+        if (CreditsPopup.BlocksInput) return;
         if (Input.GetKeyDown(KeyCode.Escape)) Back();
         if (lastSafe != Screen.safeArea || lastSize != canvasRect.rect.size) Fit();
     }
@@ -137,6 +138,7 @@ public sealed partial class MainMenu : MonoBehaviour
         Plate("Wordmark", 293, 49, 320, 78);
         if (next is Page.Leaderboard or Page.SignIn) { DrawOnline(next); return; }
         OnlineButton("ACCOUNT", 1745, 100, 258, () => OpenSignIn(page));
+        OnlineButton("CREDITS", 180, 1000, 250, CreditsPopup.Open);
         string noun = next == Page.Driver ? "DRIVER" : next == Page.Car ? "CAR" : "STUNT";
         Plate("DarkTab", 960, 132, 920, 112);
         Label("CHOOSE YOUR " + noun, 960, 128, 880, 109, 89);

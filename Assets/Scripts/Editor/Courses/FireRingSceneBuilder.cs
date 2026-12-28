@@ -48,11 +48,6 @@ public static class FireRingSceneBuilder
             }
             if (t.name.EndsWith(" m", StringComparison.Ordinal) || t.name.EndsWith(" m line", StringComparison.Ordinal))
                 t.gameObject.SetActive(false);
-            if (t.name is "Left Arena Barrier" or "Right Arena Barrier")
-            {
-                t.position = new Vector3(t.position.x, t.position.y, 20);
-                t.localScale = new Vector3(1.1f, 2.2f, 380);
-            }
             if (t.name == "Backstop Arena Barrier")
             {
                 t.gameObject.SetActive(true);
@@ -69,7 +64,6 @@ public static class FireRingSceneBuilder
                 }
                 t.GetComponent<Renderer>().sharedMaterial = material;
             }
-            if (t.name == "Start Arena Barrier") t.position = new Vector3(0, 1.1f, -169.45f);
         }
         var car = (Transform)settings.FindProperty("car").objectReferenceValue;
         car.SetPositionAndRotation(new Vector3(0, .8f, -132), Quaternion.identity);
@@ -119,6 +113,7 @@ public static class FireRingSceneBuilder
             Beam(frame, "Wall crossbeam", new Vector3(-14.2f, y, 208.8f), new Vector3(14.2f, y, 208.8f), .35f, steel);
         eventSettings.ApplyModifiedPropertiesWithoutUndo();
         settings.ApplyModifiedPropertiesWithoutUndo();
+        RoadBlockAuthoring.Apply(scene);
         ImpactSurfaceAuthoring.LabelScene(scene);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

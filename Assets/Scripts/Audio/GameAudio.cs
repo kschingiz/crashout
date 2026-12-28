@@ -3,10 +3,11 @@ using UnityEngine;
 internal sealed class GameAudio
 {
     readonly AudioSource idle, drive, effects, voice, bones;
-    readonly AudioClip[] boneBreaks;
+    readonly AudioClip[] boneBreaks, reactionVoices;
+    int lastReaction = -1;
     static int lastBoneBreak = -1;
     readonly MusicPlayer music;
-    readonly AudioClip eject, pins, ring, ground, flightVoice, landingVoice, net, steel, splash;
+    readonly AudioClip eject, ejectionVoice, pins, ring, ground, net, steel, splash;
     const float ImpactVoiceCooldown = 2f, MinimumVoiceImpactSpeed = 4f;
     float nextImpactSound, lastImpactVoice = float.NegativeInfinity;
 
@@ -28,8 +29,9 @@ internal sealed class GameAudio
         ring = Clip("FireRing");
         ground = Clip("Ground");
         splash = Clip("WaterSplash");
-        flightVoice = Clip(woman ? "WomanFlight" : "ManFlight");
-        landingVoice = Clip(woman ? "WomanLand" : "ManLand");
+        string character = woman ? "Woman" : "Man";
+        ejectionVoice = Clip(character + "Flight");
+        reactionVoices = new[] { Clip("Voices/" + character + "1"), Clip("Voices/" + character + "2"), Clip("Voices/" + character + "3") };
     }
 
     static AudioClip Clip(string name) => Resources.Load<AudioClip>("StuntAudio/" + name);
@@ -65,7 +67,9 @@ internal sealed class GameAudio
     {
         music.Duck(.8f);
         OneShot(effects, eject, .77f);
-        OneShot(voice, flightVoice, .48f);
+        voice.Stop();
+        voice.pitch = 1f;
+        OneShot(voice, ejectionVoice, .65f);
     }
 
     public void BoneBreak()
@@ -99,16 +103,23 @@ internal sealed class GameAudio
         nextImpactSound = Time.time + .25f;
         music.Duck(.4f);
         OneShot(effects, ClipForSurface(material), Mathf.Lerp(.3f, .8f, Mathf.InverseLerp(2f, 20f, speed)));
-        ReactToImpact(speed, material == ImpactMaterial.Concrete);
+        ReactToImpact(speed);
     }
 
-    void ReactToImpact(float speed, bool landing = false)
+    void ReactToImpact(float speed)
     {
         if (speed < MinimumVoiceImpactSpeed || voice.isPlaying ||
             Time.unscaledTime - lastImpactVoice < ImpactVoiceCooldown) return;
         lastImpactVoice = Time.unscaledTime;
-        voice.pitch = landing ? 1f : Mathf.Lerp(1.02f, 1.15f, Mathf.InverseLerp(3f, 20f, speed));
-        OneShot(voice, landingVoice, Mathf.Lerp(.47f, .72f, Mathf.InverseLerp(2f, 19f, speed)));
+        voice.pitch = 1f;
+        OneShot(voice, NextReaction(), Mathf.Lerp(.47f, .72f, Mathf.InverseLerp(2f, 19f, speed)));
+    }
+
+    AudioClip NextReaction()
+    {
+        lastReaction = lastReaction < 0 ? Random.Range(0, reactionVoices.Length) :
+            (lastReaction + Random.Range(1, reactionVoices.Length)) % reactionVoices.Length;
+        return reactionVoices[lastReaction];
     }
 
     public void Splash()

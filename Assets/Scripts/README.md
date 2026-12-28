@@ -30,4 +30,10 @@ Script `.meta` GUIDs, resource paths, record IDs and preference keys are preserv
 
 Run `AgentScripts/CheckStuntScenes.cs` in Edit Mode for scene references and impact label coverage. Gameplay checks, including `CheckImpactAudio.cs`, run in Play Mode. See the individual check entry points; Free Fall needs its prototype scene enabled in the test build list before Play Mode starts.
 
-Released stunt rounds finish after the driver and event objects remain settled for 0.7 seconds. Landing contact or elapsed flight time alone does not freeze a moving ragdoll.
+Released stunt rounds finish after the driver’s pelvis/chest and event objects remain settled for 0.7 seconds. Head and limb joint wobble does not extend a stationary body’s round. Landing contact or elapsed flight time alone does not freeze a moving ragdoll.
+
+## Roads and credits
+
+`RoadBlockAuthoring` rebuilds the visible concrete boundaries for every stunt using the imported Road_block_v1 prefab. Approaches have 24 m of clear width, with matching downhill/kicker widths and launch fences. Side and reverse limits are physical road blocks rather than hidden position clamps. Football retains its wider goal area; Free Fall has barriers around its landing deck. Course builders call the same authoring helper.
+
+The main menu opens `CreditsPopup`, backed by `Resources/Credits/ThirdParty.json`. Each entry has a creator, source, license link and modification notes. The full font license is bundled and shown at the bottom. `VoiceSources.json` records exact voice recordings, preview URLs and excerpt times. Each character has a separate ejection scream and three short mono 24 kHz impact reactions without immediate repetition. Impacts retain the shared voice cooldown and cannot interrupt the ejection scream.

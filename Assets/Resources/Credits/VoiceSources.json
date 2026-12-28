@@ -1,0 +1,82 @@
+{
+  "entries": [
+    {
+      "resource": "StuntAudio/Voices/Man1",
+      "author": "K27K_Mike",
+      "title": "MC Hurt 1",
+      "source": "https://freesound.org/people/K27K_Mike/sounds/853660/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/853/853660_16768942-hq.mp3",
+      "trimStart": null,
+      "trimEnd": null,
+      "duration": 0.437875,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    },
+    {
+      "resource": "StuntAudio/Voices/Man2",
+      "author": "HeyHowAreYouMyFriend",
+      "title": "Male Pain Hurt Yell Sound",
+      "source": "https://freesound.org/people/HeyHowAreYouMyFriend/sounds/885951/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/885/885951_19742439-hq.mp3",
+      "trimStart": null,
+      "trimEnd": null,
+      "duration": 0.3475416666666667,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    },
+    {
+      "resource": "StuntAudio/Voices/Man3",
+      "author": "kreha",
+      "title": "Hurt 3",
+      "source": "https://freesound.org/people/kreha/sounds/840218/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/840/840218_11351541-hq.mp3",
+      "trimStart": null,
+      "trimEnd": null,
+      "duration": 0.6052916666666667,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    },
+    {
+      "resource": "StuntAudio/Voices/Woman1",
+      "author": "Volonda",
+      "title": "Girl_Screams_Raw_File_wav_v1.wav",
+      "source": "https://freesound.org/people/Volonda/sounds/439517/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/439/439517_8053402-hq.mp3",
+      "trimStart": 8.35,
+      "trimEnd": 8.85,
+      "duration": 0.345875,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    },
+    {
+      "resource": "StuntAudio/Voices/Woman2",
+      "author": "Volonda",
+      "title": "Girl_Screams_Raw_File_wav_v1.wav",
+      "source": "https://freesound.org/people/Volonda/sounds/439517/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/439/439517_8053402-hq.mp3",
+      "trimStart": 10.27,
+      "trimEnd": 10.76,
+      "duration": 0.36766666666666664,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    },
+    {
+      "resource": "StuntAudio/Voices/Woman3",
+      "author": "Volonda",
+      "title": "Girl_Screams_Raw_File_wav_v1.wav",
+      "source": "https://freesound.org/people/Volonda/sounds/439517/",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "download": "https://cdn.freesound.org/previews/439/439517_8053402-hq.mp3",
+      "trimStart": 32.98,
+      "trimEnd": 33.96,
+      "duration": 0.8925416666666667,
+      "edits": "Excerpted where noted, silence trimmed, mono 24 kHz, level matched, short edge fades."
+    }
+  ]
+}

@@ -40,32 +40,32 @@ public static class CheckHitVoiceAndMotion
             var voice = (AudioSource)type.GetField("voice", F).GetValue(audio);
             var last = type.GetField("lastImpactVoice", F);
             var react = type.GetMethod("ReactToImpact", F);
-            void Hit(float speed, bool concrete) => react.Invoke(audio, new object[] { speed, concrete });
+            void Hit(float speed) => react.Invoke(audio, new object[] { speed });
             // The launch voice must finish before a hit reaction can start.
             last.SetValue(audio, float.NegativeInfinity);
             Check(voice.isPlaying, "Launch voice fixture is silent");
-            Hit(20f, true);
+            Hit(20f);
             Check(float.IsNegativeInfinity((float)last.GetValue(audio)), "Collision interrupted the launch voice");
             voice.Stop();
             Time.timeScale = .1f;
             await Task.Delay(100);
-            Hit(20f, true);
+            Hit(20f);
             float first = (float)last.GetValue(audio);
             Check(voice.isPlaying && Mathf.Abs(first - Time.unscaledTime) < .05f, "Hit voice did not start on the real-time clock");
             // Even after the cooldown, a playing reaction cannot be restarted.
             last.SetValue(audio, Time.unscaledTime - 10f);
             float active = (float)last.GetValue(audio);
-            Hit(20f, false);
+            Hit(20f);
             Check((float)last.GetValue(audio) == active && voice.pitch == 1f, "Playing hit voice was restarted by another limb/surface");
             voice.Stop();
             last.SetValue(audio, Time.unscaledTime);
             float recent = (float)last.GetValue(audio);
-            Hit(20f, false);
+            Hit(20f);
             Check(!voice.isPlaying && (float)last.GetValue(audio) == recent, "Hit voice ignored its independent cooldown");
             last.SetValue(audio, Time.unscaledTime - 10f);
-            Hit(2f, false);
+            Hit(2f);
             Check(!voice.isPlaying, "Small settling contacts still trigger pain voices");
-            Hit(12f, false);
+            Hit(12f);
             Check(voice.isPlaying, "A later strong impact never recovered after cooldown");
             return "PASS: launch/hit clips finish, repeated limbs are muted, real-time cooldown, weak-hit filter and later strong-hit recovery";
         }
@@ -113,24 +113,43 @@ public static class CheckHitVoiceAndMotion
                 Movement(Vector3.zero, Vector3.up * 3f);
                 Tick();
                 Check(Phase() == "Flying", scene + ": rotating bodies were frozen before settling");
+                foreach (var torso in bodies.Where(body => body.name is "pelvis" or "spine_02"))
+                {
+                    Movement(Vector3.zero, Vector3.zero);
+                    torso.linearVelocity = Vector3.forward;
+                    TestAccess.Set(game, "settledTime", .65f);
+                    Tick();
+                    Check(Phase() == "Flying" && (float)TestAccess.Get(game, "settledTime") == 0f, scene + ": moving " + torso.name + " was ignored");
+                    torso.linearVelocity = Vector3.zero;
+                    torso.angularVelocity = Vector3.up * 3f;
+                    TestAccess.Set(game, "settledTime", .65f);
+                    Tick();
+                    Check(Phase() == "Flying" && (float)TestAccess.Get(game, "settledTime") == 0f, scene + ": rolling " + torso.name + " was ignored");
+                }
                 // Actual physics must keep advancing after those timers, not just the phase flag.
                 Movement(Vector3.forward * 8f, Vector3.zero);
                 Vector3 before = bodies[0].position;
                 await Task.Delay(100);
                 Check(Vector3.Distance(before, bodies[0].position) > .1f, scene + ": physics stopped while movement was still active");
                 Movement(Vector3.zero, Vector3.zero);
+                var head = bodies.Single(body => body.name == "head");
+                head.linearVelocity = Vector3.right * .6f;
+                head.angularVelocity = Vector3.up * 6f;
                 TestAccess.Set(game, "settledTime", .65f);
                 Tick();
                 Check(Phase() == "Flying", scene + ": round skipped the continuous quiet period");
+                Check((float)TestAccess.Get(game, "settledTime") > .65f, scene + ": head wobble reset the settled-body timer");
                 Movement(Vector3.forward, Vector3.zero);
                 Tick();
                 Check((float)TestAccess.Get(game, "settledTime") == 0f, scene + ": renewed movement did not reset settling");
                 Movement(Vector3.zero, Vector3.zero);
+                head.linearVelocity = Vector3.left * .6f;
+                head.angularVelocity = Vector3.down * 6f;
                 TestAccess.Set(game, "settledTime", .7f);
                 Tick();
                 Check(Phase() == "Result" && bodies.All(b => b.isKinematic), scene + ": settled round failed to finish and freeze its score");
             }
-            return "PASS: airborne, sliding, rolling and resumed motion in all six release stunts; physics advances beyond old cutoffs; quiet-period completion still works";
+            return "PASS: airborne, sliding, rolling and resumed motion in all six release stunts; physics advances beyond old cutoffs; quiet-period completion ignores head wobble while preserving torso movement";
         }
         finally
         {

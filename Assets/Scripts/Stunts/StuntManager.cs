@@ -64,7 +64,6 @@ public sealed class StuntManager : MonoBehaviour
     Bounds runwayBounds;
     public const int RoundsPerMatch = 3;
     const float CountdownSeconds = 3f;
-    const float RoadHalfWidth = 8f;
     const float AimTimeScale = .35f, FullHoldSeconds = 1f;
     bool CanAim => phase is RoundPhase.Ready or RoundPhase.Driving;
     float AimCharge => Mathf.Clamp01((Time.unscaledTime - aimStartedAt) / FullHoldSeconds);
@@ -301,7 +300,7 @@ public sealed class StuntManager : MonoBehaviour
             gameAudio.Splash();
             return;
         }
-        settledTime = BodiesSettled(driver.Bodies) && Event.HasSettled ? settledTime + Time.fixedDeltaTime : 0f;
+        settledTime = BodiesSettled(driver.TorsoBodies) && Event.HasSettled ? settledTime + Time.fixedDeltaTime : 0f;
         if (Event.ReadyToFinish(settledTime, flightTime)) FinishShot();
     }
 
@@ -408,14 +407,15 @@ public sealed class StuntManager : MonoBehaviour
                 FinishShot();
             }
         }
-        float x = Mathf.Clamp(position.x, -RoadHalfWidth, RoadHalfWidth);
-        float z = Mathf.Clamp(position.z, backLimit.position.z, stopZ);
+        float z = Mathf.Min(position.z, stopZ);
         if (position.y < runwayBounds.min.y - 1f)
         {
             CancelAim();
             carBody.linearVelocity = Vector3.zero;
             carBody.angularVelocity = Vector3.zero;
             carBody.rotation = Quaternion.identity;
+            float x = Mathf.Clamp(position.x, runwayBounds.min.x + 2f, runwayBounds.max.x - 2f);
+            z = Mathf.Max(z, backLimit.position.z);
             Vector3 aboveRoad = new(x, runwayBounds.max.y + 25f, z);
             float surface = Physics.Raycast(aboveRoad, Vector3.down, out RaycastHit hit, 32f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point.y : runwayBounds.max.y;
@@ -426,12 +426,10 @@ public sealed class StuntManager : MonoBehaviour
         if (ejectAtFence && (phase is RoundPhase.Ready or RoundPhase.Driving or RoundPhase.Aiming) && position.z >= stopZ - .04f)
             Launch(phase == RoundPhase.Aiming ? AimCharge : Event.AutoEjectForce);
 
-        if (x == position.x && z == position.z) return;
+        if (z == position.z) return;
 
-        if (x != position.x && velocity.x * position.x > 0f) velocity.x = 0f;
-        if ((position.z > stopZ && velocity.z > 0f) ||
-            (position.z < backLimit.position.z && velocity.z < 0f)) velocity.z = 0f;
-        carBody.position = new Vector3(x, position.y, z);
+        if (position.z > stopZ && velocity.z > 0f) velocity.z = 0f;
+        carBody.position = new Vector3(position.x, position.y, z);
         carBody.linearVelocity = velocity;
     }
 

@@ -43,9 +43,6 @@ public static class FootballSceneBuilder
         foreach (var collider in fence.GetComponentsInChildren<Collider>()) collider.enabled = true;
         var ramp = GameObject.Find("Steel kicker");
         if (ramp) UnityEngine.Object.DestroyImmediate(ramp);
-        foreach (var barrier in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
-            if (barrier.name is "Left Arena Barrier" or "Right Arena Barrier")
-                barrier.position = new Vector3(Mathf.Sign(barrier.position.x) * 30f, barrier.position.y, barrier.position.z);
         settings.ApplyModifiedPropertiesWithoutUndo();
         eventSettings.ApplyModifiedPropertiesWithoutUndo();
         // Retain the dockyard environment without the long-jump markings.
@@ -128,6 +125,7 @@ public static class FootballSceneBuilder
         if(!scenes.Any(s=>s.path=="Assets/Football.unity")) scenes.Add(new EditorBuildSettingsScene("Assets/Football.unity",true));
         EditorBuildSettings.scenes=scenes.ToArray();
         AssetDatabase.SaveAssets();
+        RoadBlockAuthoring.Apply(scene);
         ImpactSurfaceAuthoring.LabelScene(scene);
         CreatePreview();
         EditorSceneManager.SaveScene(scene);

@@ -113,6 +113,7 @@ public static class FreeFallSceneBuilder
         state.ApplyModifiedPropertiesWithoutUndo();
         RenderSettings.fogStartDistance=600f;RenderSettings.fogEndDistance=4000f;
         var camera=(Camera)state.FindProperty("cam").objectReferenceValue;camera.farClipPlane=5000f;
+        RoadBlockAuthoring.Apply(scene);
         ImpactSurfaceAuthoring.LabelScene(scene);
         EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
         var scenes=EditorBuildSettings.scenes.ToList();if(!scenes.Any(s=>s.path=="Assets/FreeFall.unity"))scenes.Add(new EditorBuildSettingsScene("Assets/FreeFall.unity",true));EditorBuildSettings.scenes=scenes.ToArray();

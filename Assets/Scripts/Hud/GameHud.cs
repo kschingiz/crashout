@@ -77,12 +77,12 @@ public sealed class GameHud : MonoBehaviour
 
     public void DrawPausePanel(Vector2 center)
     {
-        Panel(new Rect(center.x - 124, center.y - 86, 248, 172));
-        GUI.Label(new Rect(center.x - 110, center.y - 70, 220, 30), "STUNT PAUSED", value);
+        Panel(new Rect(center.x - 124, center.y - 90, 248, 180));
+        GUI.Label(new Rect(center.x - 110, center.y - 74, 220, 30), "STUNT PAUSED", value);
     }
 
     public bool PauseChoice(Vector2 center, int row, string label) =>
-        TextButton(new Rect(center.x - 96, center.y - 24 + row * 47, 192, 39), label);
+        TextButton(new Rect(center.x - 96, center.y - 28 + row * 47, 192, 39), label);
 
     bool TextButton(Rect rect, string text, bool primary = true)
     {

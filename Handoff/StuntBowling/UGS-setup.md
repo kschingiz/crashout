@@ -21,11 +21,14 @@ Cached player identities are preserved rather than deleted or unlinked. The acco
 
 ## Connect UGS later
 
-1. Link the project in Unity Project Settings > Services. Choose the target Unity cloud project and environment.
-2. Enable Authentication for guest sessions. For this release, skip external identity providers. For the later sign-in release, configure Unity Player Accounts in the Dashboard. Complete the Player Accounts client configuration in the Editor, including Android application redirects/deep links for this package ID and the supported platforms. The sign-in flow opens the system browser; do not embed service-account keys or secrets in the game.
-3. Create the following all-time leaderboards in that environment. Use descending order and **keep the best/highest score**, rather than summing submissions. Disable buckets so a guest can read without first submitting a score. Do not enable automatic resets for these all-time records.
+The project currently has no Cloud Project ID, and `enabledForPlayers` is off. Authentication 3.9.1, Leaderboards 2.4.1, Core 1.19.1 and Deployment 1.8.1 are already installed. No additional packages or client code are needed for the guest leaderboard test.
 
-The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deployment Window. They all import with descending order, `keepBest`, no buckets, and no resets. Deploy these resources to the selected environment after linking the project; they have not been deployed yet. UGS stores one entry per player ID per board, and `keepBest` prevents a lower subsequent score from replacing it.
+1. Sign in to [Unity Cloud](https://cloud.unity.com). Select the organization that owns the game. Open **Home > Projects > Create project**, name it **Crashout**, complete the requested project details, and create it. If you already created a cloud project for this game, use that one.
+2. In the Unity Editor, open **Edit > Project Settings > Services**. Choose **Use an existing Unity project ID**, select the same organization and cloud project, then click **Link project ID**. Confirm that a project ID appears.
+3. In the cloud project's **Development > Products**, open **Authentication** and complete any initial setup shown. This release uses anonymous guest authentication, which the code already performs automatically. No Google, Apple or Unity Player Accounts provider configuration is needed. Leave `allowAccountSignIn` off.
+4. Open **Leaderboards** from **Development > Products** and complete any initial setup shown. Use the **production** environment for the following steps, matching the game's settings asset.
+5. In Unity, open **Services > Deployment**. Select **production** in its environment selector. Select all 12 `.lb` files from `Assets/UGS/Leaderboards` and click **Deploy Selected**. Wait for every file to report a successful deployment. Do not rename these files: their filenames become the IDs used by the game. These files already specify descending order and `keepBest`; they have no buckets or automatic resets.
+6. In the Dashboard, open **Leaderboards > Overview**, select **production**, and confirm these exact IDs exist:
 
 | Stunt | Best single result | Best 3-round total |
 | --- | --- | --- |
@@ -36,10 +39,15 @@ The 12 `.lb` resources under `Assets/UGS/Leaderboards` are ready for the Deploym
 | Darts | `crashout_darts_round` | `crashout_darts_match` |
 | Ring of Fire | `crashout_ringoffire_round` | `crashout_ringoffire_match` |
 
-High/Long Jump use distance/height as their single-result board. The extra global round-score board previously considered for those stunts is no longer submitted or shown. Local record fields remain compatible.
+If creating boards manually instead, use **Add Leaderboard**, the exact ID above, **Descending** sorting, **Keep Best** updates, no buckets, and no scheduled resets. Do not use a sum or latest-score strategy. High/Long Jump single-result boards store height/distance; match boards store the game's three-round score total.
 
-4. Set the matching environment and enable `enabledForPlayers` on the settings asset only after configuration is ready. Keep `allowAccountSignIn` disabled for the guest-only release.
-5. Validate on an Android device: automatic guest session/name restoration, guest score submission, browser sign-in/link/cancellation/return, offline fallback, linked-account restoration, public-name editing, sign-out to guest, each board's ordering, and mixed-identity match exclusion.
+7. In the Unity Project window, select `Assets/Resources/StuntOnlineSettings.asset`. In the Inspector, turn **Enabled For Players** on, leave **Allow Account Sign In** off, and set **Environment** to `production`. Save. If you use another environment, change both the deployment destination and this field to that same name.
+8. Stop and restart Play Mode from `MainMenu`. Wait for `[Online] Player session ready.` in the Console. Finish a Bowling round, then check for `[Online] Round score submission completed.` and your row in `crashout_bowling_round` in the Dashboard. Complete all three rounds to populate `crashout_bowling_match`. Test another lower result: the higher record should remain. Repeat with both jump measurement boards and the other stunts.
+9. Build a new Android APK after linking and enabling online play. Install it as an update, complete a round, restart the app, and confirm that the guest identity and best score remain. The APK built before these steps remains configured for offline/local records.
+
+If initialization fails, first check the project link and internet access. If submissions fail, check the exact board ID, target environment, and all 12 deployment results. Old offline scores are not uploaded retroactively, and failed submissions are not queued for retry.
+
+Guest accounts have no cross-device/reinstall recovery. For a later account-sign-in release, configure Unity Player Accounts and Android browser redirects before enabling `allowAccountSignIn`.
 
 ## Guest and account identity
 

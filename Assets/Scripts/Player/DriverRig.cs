@@ -22,6 +22,7 @@ internal sealed class DriverRig
     public float TotalMass { get; private set; }
     public Vector3 LaunchOrigin => Chest.position + Vector3.up * EjectionLift;
     public IReadOnlyList<Rigidbody> Bodies => bodies;
+    public IReadOnlyList<Rigidbody> TorsoBodies { get; private set; }
 
     public DriverRig(Transform model, Transform seat)
     {
@@ -76,6 +77,8 @@ internal sealed class DriverRig
         Rigidbody pelvis = AddBody("pelvis", "spine_02", .15f, 13f);
         Rigidbody chest = AddBody("spine_02", "head", .16f, 17f, pelvis, 22f);
         ChestBody = chest;
+        // Head and limb joint wobble must not delay a stationary body's result.
+        TorsoBodies = new[] { pelvis, chest };
         AddBody("head", null, .12f, 4f, chest, 26f);
         foreach (string side in Sides)
         {

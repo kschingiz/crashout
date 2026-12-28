@@ -1,0 +1,279 @@
+{
+  "entries": [
+    {
+      "category": "WORLD & CHARACTERS",
+      "title": "RPG/FPS Game Assets - Industrial Set v2.0",
+      "creator": "Dmitrii Kutsenko",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/environments/industrial/rpg-fps-game-assets-for-pc-mobile-industrial-set-v2-0-86679",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Dockyard, industrial props, materials and concrete road blocks.",
+      "assetPrefixes": [
+        "Assets/RPG_FPS_game_assets_industrial/"
+      ]
+    },
+    {
+      "category": "WORLD & CHARACTERS",
+      "title": "Adventure Character",
+      "creator": "Maksim Bugrimov",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/characters/humanoids/humans/adventure-character-201384",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Driver character model; adapted for the game rig.",
+      "assetPrefixes": [
+        "Assets/Adventure_Character/"
+      ]
+    },
+    {
+      "category": "WORLD & CHARACTERS",
+      "title": "Bandit",
+      "creator": "AlexN",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/characters/humanoids/bandit-185326",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Driver character model; adapted for the game rig.",
+      "assetPrefixes": [
+        "Assets/Bandit/"
+      ]
+    },
+    {
+      "category": "VEHICLES",
+      "title": "ARCADE: FREE Racing Car",
+      "creator": "Mena",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/vehicles/land/arcade-free-racing-car-161085",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Car model and materials.",
+      "assetPrefixes": [
+        "Assets/ARCADE - FREE Racing Car/"
+      ]
+    },
+    {
+      "category": "VEHICLES",
+      "title": "Hypercar Celestia",
+      "creator": "Paddy Productions",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/vehicles/land/hypercar-celestia-433716",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Car model; fitted to the shared chassis.",
+      "assetPrefixes": [
+        "Assets/Hypercar Celestia/"
+      ]
+    },
+    {
+      "category": "VEHICLES",
+      "title": "Realistic Mobile Car #26 (Demo)",
+      "creator": "Surdov Vadym",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/vehicles/land/realistic-mobile-car-26-demo-305319",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Car model; fitted to the shared chassis.",
+      "assetPrefixes": [
+        "Assets/RealisticMobileCars - Pro3DModels/"
+      ]
+    },
+    {
+      "category": "VEHICLES",
+      "title": "PHOENIX GT",
+      "creator": "XtreemARTS",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/3d/vehicles/land/phoenix-gt-424544",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Car model; fitted to the shared chassis.",
+      "assetPrefixes": [
+        "Assets/Sport Car/"
+      ]
+    },
+    {
+      "category": "VEHICLES",
+      "title": "Car Controller for mobile and PC",
+      "creator": "Freaky Devs",
+      "license": "Unity Asset Store EULA",
+      "source": "https://assetstore.unity.com/packages/templates/systems/car-controller-for-mobile-and-pc-292566",
+      "licenseUrl": "https://unity.com/legal/as-terms",
+      "notes": "Original vehicle controller, adapted for Crashout.",
+      "assetPrefixes": [
+        "Assets/CarController/"
+      ]
+    },
+    {
+      "category": "MUSIC",
+      "title": "Gearhead",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "license": "CC BY 4.0",
+      "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100221",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "notes": "Edited for looping and level-matched. Music is licensed under Creative Commons Attribution 4.0 International.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Engine idle loop",
+      "creator": "AndrewAlexander",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/369054/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Edited for looping, mono and level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Engine driving loop",
+      "creator": "AndrewAlexander",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/369045/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Edited for looping, mono and level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Metallic Whoosh",
+      "creator": "MissCellany",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/240640/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Ejection effect; layered with original air/impact synthesis.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Metallic Whoosh source recording",
+      "creator": "lmbubec",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/118792/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Upstream source credited by Metallic Whoosh.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Metallic Whoosh source recording",
+      "creator": "dave.des",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/127197/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Upstream source credited by Metallic Whoosh.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Fire Burst Flash",
+      "creator": "Za-Games",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/539972/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Ring-clear effect; trimmed and level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "B_2 Bowling ball striking pins",
+      "creator": "Stuart Bowditch / Yarmonics",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/441856/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Pin impacts; edited to mono.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "BODY FALL - V HVY - DIRT",
+      "creator": "leonelmail",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/504626/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Ground impacts; edited to mono.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "MC Hurt 1",
+      "creator": "K27K_Mike",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/853660/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Male reaction 1. Silence trimmed, mono 24 kHz, level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Male Pain Hurt Yell Sound",
+      "creator": "HeyHowAreYouMyFriend",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/885951/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Male reaction 2. Silence trimmed, mono 24 kHz, level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Hurt 3",
+      "creator": "kreha",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/840218/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Male reaction 3. Silence trimmed, mono 24 kHz, level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "SOUND EFFECTS",
+      "title": "Girl_Screams_Raw_File_wav_v1.wav",
+      "creator": "Volonda",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/439517/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Three short female reaction excerpts; trimmed, mono 24 kHz and level-matched.",
+      "assetPrefixes": []
+    },
+    {
+      "category": "FONTS",
+      "title": "Liberation Sans",
+      "creator": "Google Corporation / Red Hat, Inc.",
+      "license": "SIL Open Font License 1.1",
+      "source": "https://github.com/liberationfonts/liberation-fonts",
+      "licenseUrl": "https://openfontlicense.org/open-font-license-official-text/",
+      "notes": "Digitized data copyright 2010 Google Corporation. Copyright 2012 Red Hat, Inc. Full license included below.",
+      "assetPrefixes": [
+        "Assets/TextMesh Pro/Fonts/",
+        "Assets/TextMesh Pro/Resources/Fonts & Materials/"
+      ]
+    },
+    {
+      "category": "TECHNOLOGY",
+      "title": "TextMesh Pro and Unity UI",
+      "creator": "Unity Technologies",
+      "license": "Unity Companion License",
+      "source": "https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/index.html",
+      "licenseUrl": "https://unity.com/legal/licenses/unity-companion-license",
+      "notes": "Text rendering and menu framework.",
+      "assetPrefixes": [
+        "Packages/com.unity.ugui/"
+      ]
+    },
+    {
+      "category": "AUDIO",
+      "title": "Male ejection scream",
+      "creator": "JohnsonBrandEditing",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/243377/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Flight scream; trimmed, softened and converted to mono.",
+      "assetPrefixes": [
+        "Assets/Resources/StuntAudio/ManFlight.wav"
+      ]
+    },
+    {
+      "category": "AUDIO",
+      "title": "Female ejection scream",
+      "creator": "Yin_Yang_Jake007",
+      "license": "CC0 1.0",
+      "source": "https://freesound.org/s/406088/",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "notes": "Flight scream; trimmed, softened and converted to mono.",
+      "assetPrefixes": [
+        "Assets/Resources/StuntAudio/WomanFlight.wav"
+      ]
+    }
+  ]
+}
