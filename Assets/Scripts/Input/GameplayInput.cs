@@ -86,25 +86,23 @@ internal sealed class GameplayInput
 
     public void ReadAirInput(bool active)
     {
-        if (!active) { stick = Vector2.zero; return; }
-        Vector2 origin = HudLayout.AirPad;
-        bool found = false;
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            Touch touch = Input.GetTouch(i);
-            Vector2 point = new Vector2(touch.position.x, Screen.height - touch.position.y) / HudLayout.Scale;
-            if (touch.phase == TouchPhase.Began && driveFinger == -1 && Vector2.Distance(point, origin) < 65f) driveFinger = touch.fingerId;
-            if (touch.fingerId != driveFinger) continue;
-            found = touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled);
-            if (found) stick = Vector2.ClampMagnitude(new Vector2(point.x - origin.x, origin.y - point.y) / StickTravel, 1f);
-        }
-        if (driveFinger >= 0 && !found) { driveFinger = -1; stick = Vector2.zero; }
-        if (Application.isMobilePlatform) return;
+        if (!active) { driveFinger = -1; stick = Vector2.zero; return; }
+        if (driveFinger != -2) ReadTouchControls(false);
+        if (Application.isMobilePlatform || driveFinger >= 0) return;
         Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / HudLayout.Scale;
-        if (Input.GetMouseButtonDown(0) && Vector2.Distance(mouse, origin) < 65f) driveFinger = -2;
+        Rect safe = Screen.safeArea;
+        if (Input.GetMouseButtonDown(0) && safe.Contains(Input.mousePosition) && Input.mousePosition.x < safe.center.x)
+        {
+            driveFinger = -2;
+            stickOrigin = mouse;
+        }
         if (driveFinger == -2)
         {
-            if (Input.GetMouseButton(0)) stick = Vector2.ClampMagnitude(new Vector2(mouse.x - origin.x, origin.y - mouse.y) / StickTravel, 1f);
+            if (Input.GetMouseButton(0))
+            {
+                Vector2 delta = mouse - stickOrigin;
+                stick = Vector2.ClampMagnitude(new Vector2(StickAxis(delta.x), StickAxis(-delta.y)), 1f);
+            }
             else { driveFinger = -1; stick = Vector2.zero; }
         }
         else stick = Vector2.ClampMagnitude(new Vector2((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f),

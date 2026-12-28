@@ -419,8 +419,9 @@ public sealed class GameHud : MonoBehaviour
         }
         if (s.CanAirSteer)
         {
-            DrawDrivePad(HudLayout.AirPad, s.Stick, HudLayout.StickTravel);
-            DrawPrompt(new Rect(HudLayout.AirPad.x - 78f, HudLayout.AirPad.y + 58f, 156f, 22f), mobile ? "AIR STEER" : "WASD / ARROWS TO STEER");
+            Vector2 origin = s.DriveFinger != -1 ? s.StickOrigin : HudLayout.AirPad;
+            DrawDrivePad(origin, s.Stick, HudLayout.StickTravel);
+            DrawPrompt(new Rect(origin.x - 78f, origin.y + 58f, 156f, 22f), mobile ? "AIR STEER" : "WASD / ARROWS TO STEER");
         }
         if (s.Splash && s.Phase == RoundPhase.Flying)
             DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");
