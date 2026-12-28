@@ -38,7 +38,7 @@ public static class CheckRingRevamp
             Check((Transform)TestAccess.Get(game, "CameraIgnoredObstacles") == rings[0].transform.parent, "Camera does not exclude ring structures");
             Check(rings.Length == 14 && rings.Max(r => r.transform.position.y) > 100f, "Course does not have a high, 14-ring arc");
             Check(rings.Take(7).All(r => r.transform.forward.y > 0f) && rings.Skip(7).All(r => r.transform.forward.y < 0f), "Ring planes do not follow ascent/descent");
-            Check(rings.Skip(7).Max(r => r.transform.position.x) > 9f, "Descent does not need lateral steering");
+            Check(rings.Max(r => r.transform.position.x) - rings.Min(r => r.transform.position.x) > 7f, "Course does not need lateral steering");
             Check(deck && (Collider)TestAccess.Get(game, "LandingSurface") == deck, "Separate landing deck is not tracked");
             Check(!Physics.Raycast(new Vector3(0f, 10f, 150f), Vector3.down, 9f), "The old solid runway still fills the flight gap");
             var passages = new FireRingCourse(rings);
@@ -144,6 +144,7 @@ public static class CheckRingRevamp
             car.constraints = RigidbodyConstraints.FreezeAll;
             Vector3 launchPosition = Chest(game).position;
             var target = (Transform)TestAccess.Get(game, "landingTarget");
+            var route = (LineRenderer[])TestAccess.Get(game, "ringRims");
             var damage = TestAccess.Get(game, "boneDamage");
             Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
             TestAccess.Run(game, "Follow", true);
@@ -156,12 +157,12 @@ public static class CheckRingRevamp
             {
                 float t = ticks * Time.fixedDeltaTime;
                 Vector3 chest = Chest(game).position;
-                float apex = 46f / 9.81f;
-                float duration = (46f + Mathf.Sqrt(46f * 46f + 2f * 9.81f * 2.2f)) / 9.81f;
-                float descent = Mathf.Clamp01((t - apex) / (duration - apex));
-                float x = 10f * Mathf.Sin(descent * Mathf.PI);
-                float vx = t > apex ? 10f * Mathf.PI / (duration - apex) * Mathf.Cos(descent * Mathf.PI) : 0f;
-                float adjustX = Mathf.Clamp((vx + (x - chest.x) * 2f) / 9f, -1f, 1f);
+                float lookAheadZ = chest.z + 32f * .45f;
+                int next = Array.FindIndex(route, ring => ring.transform.position.z > lookAheadZ);
+                Vector3 a = next == 0 ? launchPosition : next < 0 ? route[route.Length - 1].transform.position : route[next - 1].transform.position;
+                Vector3 b = next < 0 ? target.position : route[next].transform.position;
+                float x = Mathf.Lerp(a.x, b.x, Mathf.InverseLerp(a.z, b.z, lookAheadZ));
+                float adjustX = Mathf.Clamp((x - chest.x) * 2f / 9f, -1f, 1f);
                 TestAccess.Set(game, "stick", new Vector2(adjustX, 0f));
                 TestAccess.Run(game, "FixedUpdate");
                 Physics.Simulate(Time.fixedDeltaTime);
@@ -173,7 +174,7 @@ public static class CheckRingRevamp
                 {
                     float shift = Vector3.Distance(previousCameraOffset, cameraOffset);
                     largestCameraShift = Mathf.Max(largestCameraShift, shift);
-                    Check(shift < 2f, $"Camera jumped {shift:F2}m while passing rings at t={t:F2}");
+                    Check(shift < 2f, $"Camera jumped {shift:F2}m while passing rings at t={t:F2}, chest {Chest(game).position}, camera {((Camera)TestAccess.Get(game, "cam")).transform.position}");
                 }
                 previousCameraOffset = cameraOffset;
                 if ((bool)TestAccess.Get(game, "HasLanded"))
@@ -181,7 +182,7 @@ public static class CheckRingRevamp
                     var camera = (Camera)TestAccess.Get(game, "cam");
                     var deck = (BoxCollider)TestAccess.Get(game, "landingDeck");
                     Check(camera.transform.position.y > deck.bounds.max.y + .35f, "Landing camera went under the deck");
-                    Check(Vector3.Distance(camera.transform.position, Chest(game).position) > 2.5f, "Landing camera entered the ragdoll");
+                    Check(Vector3.Distance(camera.transform.position, Chest(game).position) > 2.5f, $"Landing camera entered the ragdoll: camera {camera.transform.position}, chest {Chest(game).position}, first landing {TestAccess.Get(game, "LandingPoint")}, hits {Read<int>(Call(game, "CaptureHud", true), "RingHits")}");
                     if (!capturedLanding) { Capture(camera, "/tmp/crashout-ring-landing.png"); capturedLanding = true; }
                 }
                 maxHeight = Mathf.Max(maxHeight, chest.y);
@@ -198,7 +199,7 @@ public static class CheckRingRevamp
             var hud = Call(game, "CaptureHud", true);
             float distance = Vector2.Distance(new Vector2(((Vector3)TestAccess.Get(game, "LandingPoint")).x, ((Vector3)TestAccess.Get(game, "LandingPoint")).z), new Vector2(target.position.x, target.position.z));
             Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");
-            Check(Read<int>(hud, "TargetBonus") > 0 && (bool)TestAccess.Get(game, "HasLanded"), "Reference flight missed the landing target");
+            Check(Read<int>(hud, "TargetBonus") > 0 && (bool)TestAccess.Get(game, "HasLanded"), $"Reference flight missed the landing target: first landing {TestAccess.Get(game, "LandingPoint")}, distance {distance:F1}m");
             Check(!(bool)TestAccess.Get(game, "IsFlying"), "Reference flight did not settle into results");
             return $"PASS: Flight: {ticks * Time.fixedDeltaTime:F2}s, peak {maxHeight:F1}m, rings {Read<int>(hud, "RingHits")}/14, target bonus {Read<int>(hud, "TargetBonus")}, landed {(bool)TestAccess.Get(game, "HasLanded")}, distance {distance:F1}m, flying {(bool)TestAccess.Get(game, "IsFlying")}, max camera offset change {largestCameraShift:F2}m/step";
         }

@@ -42,10 +42,11 @@ public static class CheckLandingCamera
         try
         {
             Physics.SyncTransforms();
+            foreach (float height in new[] { .35f, -.05f })
             foreach (var heading in new[] { new Vector3(0, 46, 32).normalized, new Vector3(0, 1, .1f).normalized, new Vector3(0, -.9f, .5f).normalized })
             {
                 object controller = Activator.CreateInstance(type, new object[] { camera });
-                Vector3 focus = new Vector3(1000f, .35f, 1000f);
+                Vector3 focus = new Vector3(1000f, height, 1000f);
                 Pose(controller, focus, heading, true);
                 Safe(camera, focus, 0f, "Launch/bounce/descent " + heading);
                 camera.transform.position = focus + Vector3.down * 2f;

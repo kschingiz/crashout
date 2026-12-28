@@ -15,6 +15,19 @@ public sealed class FireRingCourse
         foreach (var rim in rims) AddRimColliders(rim);
     }
 
+    public static void RandomizeOffsets(LineRenderer[] sceneRims)
+    {
+        float lateral = 0f, target = 0f;
+        for (int i = 0; i < sceneRims.Length; i++)
+        {
+            if (i % 3 == 0) target = Random.Range(7.5f, 9f) * (Random.value < .5f ? -1f : 1f);
+            lateral = Mathf.MoveTowards(lateral, target, 3.5f);
+            if (i == sceneRims.Length - 1) lateral = Mathf.Clamp(lateral, -3.5f, 3.5f);
+            // Move each complete hoop/support assembly once; the route stays still during flight.
+            sceneRims[i].transform.position += Vector3.right * lateral;
+        }
+    }
+
     static void AddRimColliders(LineRenderer rim)
     {
         if (!rim.GetComponent<ImpactSurface>()) ImpactSurface.Set(rim.gameObject, ImpactMaterial.Metal);

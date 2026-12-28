@@ -23,6 +23,7 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     protected override string Detail(float best) => $"Rings +{RingBonus}   Target +{targetBonus}";
     protected override void Initialize()
     {
+        FireRingCourse.RandomizeOffsets(ringRims);
         fireRings = new FireRingCourse(ringRims);
         Game.CarController.maxAcceleration *= 1.35f;
     }

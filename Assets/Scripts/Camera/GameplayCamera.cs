@@ -107,7 +107,7 @@ internal sealed class GameplayCamera
         {
             RaycastHit hit = cameraHits[i];
             if (hit.rigidbody || hit.normal.y < .35f || IsIgnoredObstacle(hit.collider)) continue;
-            position.y = Mathf.Max(position.y, hit.point.y + clearance / hit.normal.y);
+            position.y = Mathf.Max(position.y, hit.point.y + clearance / hit.normal.y + .08f);
         }
         return position;
     }
