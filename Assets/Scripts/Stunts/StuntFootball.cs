@@ -6,7 +6,7 @@ public sealed class StuntFootball : StuntEvent
     float bonusUntil;
     internal override bool DistanceCamera => true;
     public override StuntKind Kind => StuntKind.Football;
-    internal override bool AllowsNudge => !football.Judged;
+    internal override bool AllowsAirInput => !football.Judged;
     internal override Transform CameraGoal => football.Points > 0 && !Game.HasSplash ? football.transform : null;
     internal override Vector3 LaunchVelocity(Vector3 origin, float force) => CalculateLaunch(force, Game.CarBody.linearVelocity, Game.Car.forward);
     public static Vector3 CalculateLaunch(float force, Vector3 velocity, Vector3 forward)

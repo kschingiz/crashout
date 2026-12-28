@@ -43,3 +43,7 @@ The main menu opens `CreditsPopup`, backed by `Resources/Credits/ThirdParty.json
 The charged vehicle ejection follows a high arc over open water: seven ascending hoops and seven laterally offset descending hoops, each oriented perpendicular to the nominal flight path. The full-charge reference reaches about 110 m and the bullseye is about 300 m past launch. A separate 140 m landing deck provides rollout space and uses the same visible concrete boundaries. Rebuild it with **Build → Rebuild Fire Ring Course**.
 
 The shared air joystick (WASD/arrows on desktop) controls lateral speed and forward/backward trim throughout ascent and descent. Gravity stays ballistic. Air steering stops at landing or splash, and the flight-path camera transitions from looking up to looking down along the velocity. Ring passage remains one award per hoop; the existing target accuracy bonuses and three-round records remain in use.
+
+## Shared air steering
+
+Every stunt uses the same two-axis air joystick (WASD/arrows on desktop). `AirSteering` preserves the launch's forward speed and applies lateral/forward trim as a mass-scaled force on the chest. Joints pull the remaining bodies along, preserving the visible torso/limb response of the former steering buttons. The duplicate button input and per-course steering forces are removed. Steering stops while paused, after landing, on splash, on results, and after Football has been judged. Free Fall retains its course bounds and vertical terminal-speed handling.

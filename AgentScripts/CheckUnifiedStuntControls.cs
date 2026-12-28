@@ -56,11 +56,11 @@ public static class CheckUnifiedStuntControls
             Check(!Read("NitroActive"), "Reverse incorrectly enabled boost");
             Set("throttle", 0f);
 
-            object[] rects = { null,null,null };
-            type.GetMethod("TouchControlRects", f).Invoke(game, rects);
-            var charge = (Rect)rects[2];
+            var layout = type.Assembly.GetType("HudLayout");
+            var charge = (Rect)layout.GetProperty("ChargeRect", BindingFlags.Static | BindingFlags.Public).GetValue(null);
+            var airPad = (Vector2)layout.GetProperty("AirPad", BindingFlags.Static | BindingFlags.Public).GetValue(null);
             Check(charge.width == 116f && charge.height == 44f, "Charge hit area does not match the compact button");
-            Check(!charge.Overlaps((Rect)rects[0]) && !charge.Overlaps((Rect)rects[1]), "Charge and steering overlap");
+            Check(!charge.Contains(airPad), "Charge and air joystick overlap");
             Check(type.GetMethod("NitroRect", f) == null && type.GetField("nitroFinger", f) == null, "Removed nitro control still handles input");
 
             Phase("Ready"); Run("Aim", -1); Run("ReleaseAim");
@@ -69,21 +69,21 @@ public static class CheckUnifiedStuntControls
             var bodies = ((System.Collections.IEnumerable)rig.GetType().GetProperty("Bodies", f).GetValue(rig)).Cast<Rigidbody>().ToArray();
             foreach (var part in bodies) { part.position += Vector3.up * 50f; part.linearVelocity = Vector3.zero; part.angularVelocity = Vector3.zero; }
             Physics.SyncTransforms();
-            Check(Read("CanNudge") || (bool)TestAccess.Get(game, "AllowsAirInput"), "Air steering unavailable");
+            Check(Read("CanAirSteer"), "Air steering unavailable");
             game.enabled = false;
             Check(!Read("NitroActive"), "Car kept boosting after ejection");
             Vector3 side = Vector3.Cross(Vector3.up, (Vector3)Field("flightHeading"));
             float Velocity() => bodies.Sum(b => Vector3.Dot(b.linearVelocity, side) * b.mass) / bodies.Sum(b => b.mass);
-            Set("airSteer", 1); Set("stick", Vector2.right); Run("FixedUpdate");
+            Set("stick", Vector2.right); Run("FixedUpdate");
             await Task.Delay(100);
             Check(Velocity() > .01f, "Right air steer did not move the ragdoll");
             foreach (var part in bodies) { part.linearVelocity = Vector3.zero; part.angularVelocity = Vector3.zero; }
-            Set("airSteer", -1); Set("stick", Vector2.left); Run("FixedUpdate");
+            Set("stick", Vector2.left); Run("FixedUpdate");
             await Task.Delay(100);
             Check(Velocity() < -.01f, "Left air steer did not move the ragdoll");
             var landing = Field("landingDetector");
             typeof(LandingDetector).GetField("<LandedAt>k__BackingField", f).SetValue(landing, Time.fixedTime);
-            Check(!Read("CanNudge") && !(bool)TestAccess.Get(game, "AllowsAirInput"), "Steering remained enabled after landing");
+            Check(!Read("CanAirSteer"), "Steering remained enabled after landing");
             Phase("Result"); Check(!Read("CanAim") && !Read("NitroActive"), "Results still accept charge or boost");
         }
         return "PASS in all 6 stunts: charge from rest anywhere, hidden vector, automatic forward boost, working brakes/reverse, compact shared hit area, launch, physical left/right air steering, and landing/results guards";

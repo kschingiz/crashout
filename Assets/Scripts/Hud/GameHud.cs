@@ -175,13 +175,6 @@ public sealed class GameHud : MonoBehaviour
         GUI.Label(new Rect(rect.x, rect.y + 23f, rect.width, 28f), $"{kmh:0} km/h", value);
     }
 
-    public void DrawSteerButton(Rect rect, bool right, bool pressed)
-    {
-        Panel(rect);
-        GUI.Label(rect, right ? "STEER ▶" : "◀ STEER", action);
-        if (pressed) Shape(new Rect(rect.x + 12f, rect.yMax - 7f, rect.width - 24f, 3f), AccentColor);
-    }
-
     public void DrawCountdown(Vector2 center, float remaining)
     {
         Rect rect = new(center.x - 81f, center.y - 47f, 162f, 94f);
@@ -445,24 +438,13 @@ public sealed class GameHud : MonoBehaviour
                 DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), prompt);
 
             {
-                HudLayout.ControlRects(out _, out _, out Rect aim);
+                Rect aim = HudLayout.ChargeRect;
                 Vector2 origin = s.DriveFinger >= 0 ? s.StickOrigin : new Vector2(leftEdge + 58f, bottom - 58f);
                 if (mobile) DrawDrivePad(origin, s.Stick, HudLayout.StickTravel);
                 GUI.enabled = s.CanAim || s.Phase == RoundPhase.Aiming;
                 DrawChargeButton(aim, s.Phase == RoundPhase.Aiming ? "RELEASE" : "CHARGE");
                 GUI.enabled = true;
             }
-        }
-
-        if (s.Kind != StuntKind.FreeFall && s.CanNudge)
-        {
-            if (mobile)
-            {
-                HudLayout.ControlRects(out Rect left, out Rect right, out _);
-                DrawSteerButton(left, false, s.AirSteer < 0);
-                DrawSteerButton(right, true, s.AirSteer > 0);
-            }
-            else DrawPrompt(new Rect(center.x - 90f, bottom - 30f, 180f, 30f), "Hold A / D to steer");
         }
 
         if (s.Playing && !s.MenuOpen && s.Phase == RoundPhase.Flying && s.Damage.Remaining > 0f)

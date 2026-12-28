@@ -51,6 +51,7 @@ public sealed class StuntManager : MonoBehaviour
     int selectedDriver;
     DriverRig[] rigs;
     DriverRig driver;
+    AirSteering airSteering;
     float throttle, steering;
     GameplayInput controls;
     bool NitroActive => (phase is RoundPhase.Driving or RoundPhase.Aiming) && throttle > 0f && stick.y >= 0f;
@@ -198,6 +199,7 @@ public sealed class StuntManager : MonoBehaviour
         ResetControls();
         ejected = true;
         driver.Launch(velocity, carBody, !Event.UsesCar);
+        airSteering = new AirSteering(driver, flightHeading);
         foreach (var body in driver.Bodies)
         {
             if (float.IsFinite(Event.MaxRagdollSpeed))
@@ -233,27 +235,7 @@ public sealed class StuntManager : MonoBehaviour
         return false;
     }
 
-    int airSteer;
-    bool CanNudge => !waterSplash && phase == RoundPhase.Flying &&
-        float.IsPositiveInfinity(landingDetector.LandedAt) && Event.AllowsNudge;
-
-    void ReadNudge()
-    {
-        airSteer = 0;
-        if (!CanNudge) return;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) airSteer--;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) airSteer++;
-        TouchControlRects(out Rect left, out Rect right, out _);
-        for (int i = 0; i < Input.touchCount; i++)
-        {
-            Touch touch = Input.GetTouch(i);
-            if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled) continue;
-            Vector2 point = new Vector2(touch.position.x, Screen.height - touch.position.y) / GuiScale;
-            if (left.Contains(point)) airSteer--;
-            if (right.Contains(point)) airSteer++;
-        }
-        airSteer = Mathf.Clamp(airSteer, -1, 1);
-    }
+    bool CanAirSteer => !menuOpen && !waterSplash && phase == RoundPhase.Flying && !HasLanded && Event.AllowsAirInput;
 
     void FixedUpdate()
     {
@@ -270,13 +252,9 @@ public sealed class StuntManager : MonoBehaviour
         }
         if (phase != RoundPhase.Flying) return;
         if (waterSplash) { UpdateShot(); return; }
+        if (CanAirSteer) airSteering.Apply(stick);
         if (Event.UsesCar)
         {
-            if (CanNudge && airSteer != 0)
-            {
-                Vector3 side = Vector3.Cross(Vector3.up, flightHeading);
-                driver.ChestBody.AddForce(side * (airSteer * Event.NudgeAcceleration * driver.TotalMass), ForceMode.Force);
-            }
             foreach (Rigidbody body in driver.Bodies)
                 if (!body.IsSleeping()) body.AddForce(FlightGravity, ForceMode.Acceleration);
         }
@@ -444,7 +422,6 @@ public sealed class StuntManager : MonoBehaviour
         else
         {
             ResetControls();
-            airSteer = 0;
             menuOpenedAt = Time.unscaledTime;
             menuOpen = true;
             Time.timeScale = 0f;
@@ -466,24 +443,18 @@ public sealed class StuntManager : MonoBehaviour
             if (boneDamage.Tick(Time.unscaledDeltaTime)) gameAudio.BoneBreak();
             Clock(boneDamage.Remaining > 0f ? .18f : 1f);
         }
-        if (!Event.UsesCar)
+        if (!Event.UsesCar && phase == RoundPhase.Countdown && Time.unscaledTime >= goAt)
         {
-            if (phase == RoundPhase.Countdown && Time.unscaledTime >= goAt)
-            {
-                phase = RoundPhase.Flying;
-                Event.CountdownCompleted();
-            }
-            controls.ReadAirInput(phase == RoundPhase.Flying && Event.AllowsAirInput);
-            stick = controls.stick;
-            return;
+            phase = RoundPhase.Flying;
+            Event.CountdownCompleted();
         }
+        if (phase == RoundPhase.Flying)
+        {
+            controls.ReadAirInput(CanAirSteer);
+            stick = controls.stick;
+        }
+        if (!Event.UsesCar) return;
         gameAudio.UpdateEngine(carBody.linearVelocity.magnitude, NitroActive ? 1f : throttle, ejected);
-        if (phase == RoundPhase.Flying && Event.AllowsAirInput)
-        {
-            controls.ReadAirInput(true);
-            stick = controls.stick;
-        }
-        ReadNudge();
         carSpeed = Vector3.Dot(carBody.linearVelocity, car.forward);
         if (phase == RoundPhase.Countdown)
         {
@@ -533,7 +504,6 @@ public sealed class StuntManager : MonoBehaviour
     }
 
     float GuiScale => HudLayout.Scale;
-    void TouchControlRects(out Rect left, out Rect right, out Rect aim) => HudLayout.ControlRects(out left, out right, out aim);
 
     void AdvanceRound()
     {
@@ -554,14 +524,14 @@ public sealed class StuntManager : MonoBehaviour
         {
             Kind = Event.Kind, Phase = phase, Playing = playing, MenuOpen = menuOpen, Ejected = ejected,
             Splash = waterSplash, CanDrive = Event.UsesCar && (phase is RoundPhase.Ready or RoundPhase.Driving or RoundPhase.Aiming),
-            CanAim = CanAim, CanAirSteer = playing && phase == RoundPhase.Flying && Event.AllowsAirInput, CanNudge = playing && CanNudge, MatchFinished = MatchFinished,
+            CanAim = CanAim, CanAirSteer = playing && CanAirSteer, MatchFinished = MatchFinished,
             Round = round, Rounds = RoundsPerMatch, Score = totalScore,
             Force = playing && phase == RoundPhase.Aiming ? AimCharge : launchForce, BestJump = bestJump,
             AirSpeed = ejected && driver != null ? driver.ChestBody.linearVelocity.magnitude * 3.6f : 0f,
             CarKmh = playing ? new Vector2(carBody.linearVelocity.x, carBody.linearVelocity.z).magnitude * 3.6f : 0f,
             Altitude = driver == null ? 0f : Mathf.Max(0f, driver.Chest.position.y - runwayBounds.max.y),
             GoAt = goAt, ShowResultAt = showResultAt, FlightTime = flightTime,
-            DriveFinger = controls?.driveFinger ?? -1, Stick = stick, StickOrigin = controls?.stickOrigin ?? Vector2.zero, AirSteer = airSteer,
+            DriveFinger = controls?.driveFinger ?? -1, Stick = stick, StickOrigin = controls?.stickOrigin ?? Vector2.zero,
             Records = phase == RoundPhase.Result ? Records.Shared.Summary(RecordStunt) : null, RecordNotice = recordNotice,
             BoneScreenPoint = boneDamage.Remaining > 0f ? cam.WorldToScreenPoint(boneDamage.ImpactPoint) : Vector3.zero, Damage = boneDamage,
             Leaderboard = resultLeaderboard, Result = resultView

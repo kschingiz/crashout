@@ -17,9 +17,7 @@ public abstract class StuntEvent : MonoBehaviour
     internal virtual float AutoEjectForce => .5f;
     internal virtual float GravityScale => 1f;
     internal virtual float MaxRagdollSpeed => float.PositiveInfinity;
-    internal virtual float NudgeAcceleration => 4.5f;
-    internal virtual bool AllowsNudge => true;
-    internal virtual bool AllowsAirInput => false;
+    internal virtual bool AllowsAirInput => true;
     internal virtual float ResultDelay => .9f;
     internal virtual float Measurement => 0f;
     internal virtual bool HasSettled => true;

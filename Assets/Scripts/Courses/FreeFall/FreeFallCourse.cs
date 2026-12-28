@@ -14,7 +14,6 @@ public sealed class FreeFallCourse : MonoBehaviour
     public const float SpawnHeight = RoundSeconds * FallSpeed;
     public const float ObjectHalfSize = 8f, FlightHalfSize = 14f;
     public const int Layers = 12;
-    Rigidbody torso;
     float totalMass;
     public Vector3 SpawnPoint => target.position + new Vector3(12f, SpawnHeight, -12f);
     public int BonusScore { get; private set; }
@@ -28,9 +27,8 @@ public sealed class FreeFallCourse : MonoBehaviour
     public float NoticeUntil { get; private set; }
     public IReadOnlyList<FreeFallObstacle> Obstacles => obstacles;
 
-    internal void Prepare(StuntManager game, IReadOnlyList<Rigidbody> bodies, Rigidbody chest, Action<Collider> ignoreCollision, Action<string, int> onAward)
+    internal void Prepare(StuntManager game, IReadOnlyList<Rigidbody> bodies, Action<Collider> ignoreCollision, Action<string, int> onAward)
     {
-        torso = chest;
         foreach (var body in bodies) { player.Add(body); totalMass += body.mass; }
         ignore = ignoreCollision; awarded = onAward;
         foreach (var shape in FindObjectsByType<Collider>(FindObjectsSortMode.None))
@@ -87,7 +85,7 @@ public sealed class FreeFallCourse : MonoBehaviour
         obstacle.BreakApart();
         return true;
     }
-    internal void Step(Vector3 from, Vector3 to, IReadOnlyList<Rigidbody> bodies, Vector2 input, bool airborne)
+    internal void Step(Vector3 from, Vector3 to, IReadOnlyList<Rigidbody> bodies, bool airborne)
     {
         foreach (var obstacle in obstacles)
         {
@@ -98,8 +96,6 @@ public sealed class FreeFallCourse : MonoBehaviour
         }
         if (!airborne) return;
         ConstrainFlight(to, bodies);
-        Vector2 wish = Vector2.ClampMagnitude(input, 1f);
-        float drag = wish.sqrMagnitude > .01f ? 3.5f : 8f;
         float vertical = 0f;
         foreach (var body in bodies) vertical += body.linearVelocity.y * body.mass;
         vertical /= totalMass;
@@ -108,12 +104,9 @@ public sealed class FreeFallCourse : MonoBehaviour
         foreach (var body in bodies)
         {
             if (body.isKinematic) continue;
-            Vector3 velocity = body.linearVelocity;
             // Shared vertical air resistance caps the mass-center speed without flattening the tumble.
-            body.AddForce(Physics.gravity + Vector3.up * lift - new Vector3(velocity.x, 0f, velocity.z) * drag, ForceMode.Acceleration);
+            body.AddForce(Physics.gravity + Vector3.up * lift, ForceMode.Acceleration);
         }
-        // Like the other stunts, steer the torso with force; joints carry the limbs along.
-        if (!torso.isKinematic) torso.AddForce(new Vector3(wish.x, 0f, wish.y) * (70f * totalMass), ForceMode.Force);
     }
     void ConstrainFlight(Vector3 position, IReadOnlyList<Rigidbody> bodies)
     {

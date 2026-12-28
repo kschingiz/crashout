@@ -21,7 +21,7 @@ internal sealed class GameplayInput
 
     public void ReadDesktopActions(bool canAim, bool aiming)
     {
-        HudLayout.ControlRects(out _, out _, out Rect charge);
+        Rect charge = HudLayout.ChargeRect;
         Vector2 point = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / HudLayout.Scale;
         if (Input.GetMouseButtonDown(0) && charge.Contains(point) && canAim)
         {
@@ -38,7 +38,7 @@ internal sealed class GameplayInput
 
     public void ReadTouchControls(bool canAim)
     {
-        HudLayout.ControlRects(out _, out _, out Rect aim);
+        Rect aim = HudLayout.ChargeRect;
         bool drivingTouchFound = false, aimFingerFound = false;
         Rect safe = Screen.safeArea;
         for (int i = 0; i < Input.touchCount; i++)

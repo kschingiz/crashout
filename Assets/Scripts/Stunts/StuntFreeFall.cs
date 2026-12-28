@@ -6,8 +6,7 @@ public sealed class StuntFreeFall : StuntEvent
     Vector3[] freeFallSpin;
     public override StuntKind Kind => StuntKind.FreeFall;
     internal override bool UsesCar => false;
-    internal override bool AllowsNudge => false;
-    internal override bool AllowsAirInput => !freeFall.Landed && !Game.HasSplash;
+    internal override bool AllowsAirInput => !freeFall.Landed;
     internal override float MaxRagdollSpeed => 75f;
     internal override float ResultDelay => .25f;
     internal override void PositionVehicle(Transform car) => car.position = freeFall.SpawnPoint;
@@ -16,7 +15,7 @@ public sealed class StuntFreeFall : StuntEvent
     internal override void StartRound()
     {
         Game.Launch(0f);
-        freeFall.Prepare(Game, Game.Driver.Bodies, Game.Driver.ChestBody, Game.Driver.IgnoreCollisionWith,
+        freeFall.Prepare(Game, Game.Driver.Bodies, Game.Driver.IgnoreCollisionWith,
             (_, _) => Game.Sound.RingPassed());
         freeFallSpin = new Vector3[Game.Driver.Bodies.Count];
         for (int i = 0; i < Game.Driver.Bodies.Count; i++)
@@ -40,7 +39,7 @@ public sealed class StuntFreeFall : StuntEvent
     }
     internal override void StepFlight(Vector3 from, Vector3 to)
     {
-        freeFall.Step(from, to, Game.Driver.Bodies, Game.Stick, AllowsAirInput);
+        freeFall.Step(from, to, Game.Driver.Bodies, AllowsAirInput);
         if (freeFall.Landed)
             foreach (var body in Game.Driver.Bodies) if (!body.isKinematic) body.AddForce(Physics.gravity, ForceMode.Acceleration);
         if (Game.HasLanded) freeFall.Land(Game.LandingPoint);

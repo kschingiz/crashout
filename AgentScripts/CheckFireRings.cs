@@ -14,7 +14,7 @@ public static class CheckFireRings
         var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
         var rims = (LineRenderer[])TestAccess.Get(game, "ringRims");
         void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
-        Check(rims.Length == 11, "Expected all eleven fire rings");
+        Check(rims.Length == 14, "Expected all fourteen fire rings");
         Physics.SyncTransforms();
         foreach (var rim in rims)
         {
@@ -40,12 +40,6 @@ public static class CheckFireRings
         var edge = second.transform.TransformPoint(second.GetPosition(0));
         scoring.CheckPassage(edge - second.transform.forward, edge + second.transform.forward);
         Check(scoring.Hits == 1, "Hitting the rim incorrectly awarded passage bonus");
-
-        object[] rects = { null, null, null };
-        typeof(StuntManager).GetMethod("TouchControlRects", flags).Invoke(game, rects);
-        var left = (Rect)rects[0]; var right = (Rect)rects[1];
-        Check(left.width == 104f && left.height == 92f && right.size == left.size, "Steer touch areas were not enlarged");
-        Check(!left.Overlaps(right) && right.xMin - left.xMax == 12f, "Steer buttons overlap");
 
         var probes = new List<GameObject>();
         var bodies = new List<Rigidbody>();
@@ -85,6 +79,6 @@ public static class CheckFireRings
             Check(Vector3.Dot(bodies[4].position - first.transform.position, first.transform.forward) > 1f, "Clean center passage was blocked");
         }
         finally { foreach (var probe in probes) UnityEngine.Object.Destroy(probe); }
-        return "PASS: 11 solid rims, 352 gap checks, open centers, idempotent setup, passage scoring, enlarged steer hit areas, four 60 m/s collision callbacks and unobstructed center flight";
+        return "PASS: 14 solid rims, 448 gap checks, open centers, idempotent setup, passage scoring, four 60 m/s collision callbacks and unobstructed center flight";
     }
 }

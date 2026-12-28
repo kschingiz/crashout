@@ -6,8 +6,6 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     [SerializeField] LineRenderer[] ringRims;
     [SerializeField] Transform landingTarget, distanceOrigin;
     [SerializeField] BoxCollider landingDeck;
-    Vector3 launchHeading;
-    float launchSpeed;
     FireRingCourse fireRings;
     float launchDistanceOrigin, bonusUntil;
     int targetBonus;
@@ -16,8 +14,6 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     internal override bool DistanceCamera => true;
     internal override bool FlightPathCamera => true;
     internal override Collider LandingSurface => landingDeck;
-    internal override bool AllowsNudge => false;
-    internal override bool AllowsAirInput => !Game.HasLanded && !Game.HasSplash;
     public override StuntKind Kind => StuntKind.RingOfFire;
     internal override float AutoEjectForce => 1f;
     internal override float MaxRagdollSpeed => 75f;
@@ -40,10 +36,6 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     protected override void Launched(Vector3 origin)
     {
         launchDistanceOrigin = origin.z;
-        launchHeading = Vector3.ProjectOnPlane(Game.Car.forward, Vector3.up).normalized;
-        launchSpeed = 0f;
-        foreach (var body in Game.Driver.Bodies)
-            launchSpeed += Vector3.Dot(body.linearVelocity, launchHeading) * body.mass / Game.Driver.TotalMass;
         Game.Camera.farClipPlane = Mathf.Max(Game.Camera.farClipPlane, 1500f);
         if (origin.z < Game.Fence.position.z - 4f) return;
         var rails = Game.Fence.GetComponentsInChildren<Collider>();
@@ -58,17 +50,6 @@ public sealed class StuntRingOfFire : StuntJumpEvent
     }
     internal override void StepFlight(Vector3 from, Vector3 to)
     {
-        if (AllowsAirInput)
-        {
-            Vector3 velocity = Vector3.zero;
-            foreach (var body in Game.Driver.Bodies) velocity += body.linearVelocity * body.mass;
-            velocity /= Game.Driver.TotalMass;
-            Vector3 side = Vector3.Cross(Vector3.up, launchHeading);
-            Vector2 input = Vector2.ClampMagnitude(Game.Stick, 1f);
-            Vector3 desired = side * (input.x * 9f) + launchHeading * (launchSpeed + input.y * 8f);
-            Vector3 correction = Vector3.ClampMagnitude((desired - Vector3.ProjectOnPlane(velocity, Vector3.up)) * 3f, 12f);
-            foreach (var body in Game.Driver.Bodies) body.AddForce(correction, ForceMode.Acceleration);
-        }
         if (!Game.HasLanded)
         {
             int before = fireRings.Hits;

@@ -78,7 +78,7 @@ public static class CheckRingRevamp
                     }
                     TestAccess.Set(game, "stick", input);
                     Vector3 before = bodies.Aggregate(Vector3.zero, (v, b) => v + b.linearVelocity * b.mass) / Mass(game);
-                    Check((bool)TestAccess.Get(game, "AllowsAirInput") && Read<bool>(Call(game, "CaptureHud", true), "CanAirSteer"), "Joystick unavailable during ascent/descent");
+                    Check((bool)TestAccess.Get(game, "CanAirSteer") && Read<bool>(Call(game, "CaptureHud", true), "CanAirSteer"), "Joystick unavailable during ascent/descent");
                     for (int step = 0; step < 15; step++)
                     {
                         TestAccess.Run(game, "FixedUpdate");
@@ -92,7 +92,7 @@ public static class CheckRingRevamp
             Check(GameplayTimePaused(), "Pause did not stop the air course");
             TestAccess.Run(game, "ToggleMenu");
             TestAccess.Get(game, "landingDetector").GetType().GetField("<LandedAt>k__BackingField", F).SetValue(TestAccess.Get(game, "landingDetector"), Time.fixedTime);
-            Check(!(bool)TestAccess.Get(game, "AllowsAirInput") && !Read<bool>(Call(game, "CaptureHud", true), "CanAirSteer"), "Joystick remains active after landing");
+            Check(!(bool)TestAccess.Get(game, "CanAirSteer") && !Read<bool>(Call(game, "CaptureHud", true), "CanAirSteer"), "Joystick remains active after landing");
             return "PASS: high arc, two packs, tilted ring passage and no duplicates/misses, separate deck and open-water gap, eight physical steering directions across ascent/descent, pause and landing guards";
         }
         finally
@@ -170,7 +170,7 @@ public static class CheckRingRevamp
             }
             var hud = Call(game, "CaptureHud", true);
             float distance = Vector2.Distance(new Vector2(((Vector3)TestAccess.Get(game, "LandingPoint")).x, ((Vector3)TestAccess.Get(game, "LandingPoint")).z), new Vector2(target.position.x, target.position.z));
-            Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}, speed {TestAccess.Get(game, "launchSpeed")}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");
+            Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");
             Check(Read<int>(hud, "TargetBonus") > 0 && (bool)TestAccess.Get(game, "HasLanded"), "Reference flight missed the landing target");
             Check(!(bool)TestAccess.Get(game, "IsFlying"), "Reference flight did not settle into results");
             return $"PASS: Flight: {ticks * Time.fixedDeltaTime:F2}s, peak {maxHeight:F1}m, rings {Read<int>(hud, "RingHits")}/14, target bonus {Read<int>(hud, "TargetBonus")}, landed {(bool)TestAccess.Get(game, "HasLanded")}, distance {distance:F1}m, flying {(bool)TestAccess.Get(game, "IsFlying")}";
