@@ -492,12 +492,13 @@ public sealed class StuntManager : MonoBehaviour
     }
     void Follow(bool snap)
     {
+        bool flightPath = ejected && Event.FlightPathCamera && phase == RoundPhase.Flying && !HasLanded && !waterSplash;
         gameplayCamera.Follow(new GameplayCamera.Frame
         {
             Flying = ejected, FreeFall = !Event.UsesCar, JumpEvent = !Event.SmoothFlightCamera, DistanceCourse = Event.DistanceCamera, TookOff = tookOff,
             CarSpeed = carSpeed, Focus = ejected ? driver.Chest.position : car.position + Vector3.up,
-            FlightPath = Event.FlightPathCamera,
-            Heading = ejected ? (Event.FlightPathCamera ? driver.ChestBody.linearVelocity.normalized : flightHeading) : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,
+            FlightPath = flightPath,
+            Heading = ejected ? (flightPath ? driver.ChestBody.linearVelocity.normalized : flightHeading) : Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized,
             RigRoot = ejected ? driver.ChestBody.transform.parent : car,
             Goal = ejected ? Event.CameraGoal : null
         }, snap);

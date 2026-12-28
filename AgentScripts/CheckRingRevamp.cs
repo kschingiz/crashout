@@ -146,6 +146,7 @@ public static class CheckRingRevamp
             var damage = TestAccess.Get(game, "boneDamage");
             float maxHeight = 0f;
             int ticks = 0;
+            bool capturedLanding = false;
             for (; ticks < 1100 && (bool)TestAccess.Get(game, "IsFlying"); ticks++)
             {
                 float t = ticks * Time.fixedDeltaTime;
@@ -160,6 +161,16 @@ public static class CheckRingRevamp
                 TestAccess.Run(game, "FixedUpdate");
                 Physics.Simulate(Time.fixedDeltaTime);
                 Call(damage, "Tick", Time.fixedDeltaTime);
+                Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
+                TestAccess.Run(game, "Follow", false);
+                if ((bool)TestAccess.Get(game, "HasLanded"))
+                {
+                    var camera = (Camera)TestAccess.Get(game, "cam");
+                    var deck = (BoxCollider)TestAccess.Get(game, "landingDeck");
+                    Check(camera.transform.position.y > deck.bounds.max.y + .35f, "Landing camera went under the deck");
+                    Check(Vector3.Distance(camera.transform.position, Chest(game).position) > 2.5f, "Landing camera entered the ragdoll");
+                    if (!capturedLanding) { Capture(camera, "/tmp/crashout-ring-landing.png"); capturedLanding = true; }
+                }
                 maxHeight = Mathf.Max(maxHeight, chest.y);
                 if (ticks == 150 || ticks == 340)
                 {
@@ -168,6 +179,9 @@ public static class CheckRingRevamp
                     Capture(((Camera)TestAccess.Get(game, "cam")), "/tmp/crashout-rings-" + ticks + ".png");
                 }
             }
+            Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
+            TestAccess.Run(game, "Follow", false);
+            Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-ring-result-camera.png");
             var hud = Call(game, "CaptureHud", true);
             float distance = Vector2.Distance(new Vector2(((Vector3)TestAccess.Get(game, "LandingPoint")).x, ((Vector3)TestAccess.Get(game, "LandingPoint")).z), new Vector2(target.position.x, target.position.z));
             Check(Read<int>(hud, "RingHits") == 14, $"Reference flight missed rings: {Read<int>(hud, "RingHits")}/14; launch {launchPosition}; landed {(bool)TestAccess.Get(game, "HasLanded")}, bonus {Read<int>(hud, "TargetBonus")}");

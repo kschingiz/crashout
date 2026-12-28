@@ -47,3 +47,7 @@ The shared air joystick (WASD/arrows on desktop) controls lateral speed and forw
 ## Shared air steering
 
 Every stunt uses the same two-axis air joystick (WASD/arrows on desktop). Touch anywhere in the left half of the safe area to place it, matching the car joystick; release and touch again to move its origin. `AirSteering` preserves the launch's forward speed and applies lateral/forward trim as a mass-scaled force on the chest. Joints pull the remaining bodies along, preserving the visible torso/limb response of the former steering buttons. The duplicate button input and per-course steering forces are removed. Steering stops while paused, after landing, on splash, on results, and after Football has been judged. Free Fall retains its course bounds and vertical terminal-speed handling.
+
+## Camera clearance
+
+Ring of Fire uses velocity-following framing only while airborne. Landing, splash and results return to the stable chase heading. Shared distance-course camera collision resolution runs after flight-camera smoothing, clears the entire near plane on wide screens, probes above surfaces when a sphere sweep starts overlapping the deck, and uses a raised view when obstacles would push the camera inside the ragdoll.
