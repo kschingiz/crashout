@@ -44,7 +44,7 @@ public sealed class StuntFreeFall : StuntEvent
         state.FreeFallNotice = freeFall.Notice;
         state.FreeFallNoticeUntil = freeFall.NoticeUntil;
         float height = Game.Driver?.ChestBody != null ? Game.Driver.ChestBody.position.y : Game.Car.position.y;
-        state.Altitude = Mathf.Max(0f, height - freeFall.GroundLevel);
+        state.Altitude = freeFall.Landed ? 0f : Mathf.Max(0f, height - freeFall.GroundLevel);
     }
     internal override ResultView BuildResult(float total, float best, bool lastRound) =>
         new("FREE FALL", $"+{freeFall.Score} POINTS", $"Bonuses {freeFall.BonusScore}   Landing {freeFall.LandingScore}", $"Total score {total:0}");

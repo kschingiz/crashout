@@ -76,6 +76,12 @@ public static class CheckFreeFall
             Vector3 committed = first.transform.position;
             Call(course, "Step", game, approach + Vector3.right * 8f, approach + Vector3.right * 8f, Bodies(game), true);
             Check(first.transform.position == committed, "Visible target chased the player");
+            var missed = course.Obstacles.First(o => o.Kind == FreeFallObstacle.Type.Ring);
+            float rim = missed.GetComponent<LineRenderer>().GetPosition(0).magnitude + 1f;
+            int beforeMiss = course.BonusScore;
+            Call(missed, "CheckPassage", missed.transform.TransformPoint(new Vector3(rim, 0f, -1f)),
+                missed.transform.TransformPoint(new Vector3(rim, 0f, 1f)));
+            Check(!missed.Scored && course.BonusScore == beforeMiss, "Crossing outside the opening counted as a ring pass");
             foreach (var obstacle in course.LaunchRings.Concat(course.Obstacles.Where(o => o.Kind == FreeFallObstacle.Type.Ring)))
             {
                 var normal = obstacle.transform.forward;
@@ -119,7 +125,7 @@ public static class CheckFreeFall
             int landedSteps = 0;
             float elapsed = 0f, peak = 0f, fastest = 0f;
             bool seenDescent = false, knocked = false;
-            float knockedAt = 0f, recoveryLandingAfter = -1f;
+
             Vector3 initialTarget = course.TargetPoint;
             var deckOffset = course.LandingDeck.transform.position - initialTarget;
             var landing = course.LandingDeck.transform.parent;
@@ -129,7 +135,7 @@ public static class CheckFreeFall
             {
                 if (knockbackRun && !knocked && course.DescentTime > 8f)
                 {
-                    knocked = true; knockedAt = elapsed;
+                    knocked = true;
                     foreach (var body in bodies)
                     {
                         body.position += new Vector3(150f, 0f, 100f);
@@ -160,9 +166,10 @@ public static class CheckFreeFall
                 Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
                 TestAccess.Run(game, "Follow", false);
                 if (!wasDescending && course.Descending) Check(Vector3.Distance(previousEye, camera.transform.position) < 4f, "Apex camera transition snapped");
+                Check(Mathf.Abs(course.LandingDeck.bounds.max.y - course.GroundLevel) < .01f, "Landing deck rose above ground during flight");
                 var hud = Call(game, "CaptureHud", true);
                 float altitude = (float)hud.GetType().GetField("Altitude").GetValue(hud);
-                float expectedAltitude = Mathf.Max(0f, chest.position.y - course.GroundLevel);
+                float expectedAltitude = course.Landed ? 0f : Mathf.Max(0f, chest.position.y - course.GroundLevel);
                 Check(Mathf.Abs(altitude - expectedAltitude) < .01f, "Altitude does not track ground-relative height: " + altitude);
                 elapsed += Time.fixedDeltaTime;
                 peak = Mathf.Max(peak, chest.position.y);
@@ -174,7 +181,6 @@ public static class CheckFreeFall
                     Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-apex.png");
                 }
                 if (step == 1200) Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-descent.png");
-                if (course.Landed && knocked && recoveryLandingAfter < 0f) recoveryLandingAfter = elapsed - knockedAt;
                 if (course.Landed && ++landedSteps > 100)
                     typeof(FreeFallCourse).GetProperty("LandedAt", F).SetValue(course, Time.fixedTime - 2f);
                 if (step % 15 == 0) await Task.Delay(1);
@@ -182,8 +188,8 @@ public static class CheckFreeFall
             Check(seenDescent && course.Landed, "Full descent never reached the landing deck");
             if (knockbackRun)
             {
-                Check(knocked && course.LandingRecovered && course.TargetPoint.y > 1000f, "Off-course fall did not raise the platform");
-                Check(recoveryLandingAfter >= 0f && recoveryLandingAfter < 16f, "Recovery left a long empty fall before landing: " + recoveryLandingAfter);
+                Check(knocked && course.LandingRecovered, "Off-course fall did not recenter the route");
+                Check(course.DescentTime >= 60f, "Collision shortened the descent");
                 Check(Vector3.Distance(course.LandingDeck.transform.position - course.TargetPoint, deckOffset) < .01f &&
                     Vector3.Distance(boundary.position - course.LandingDeck.transform.position, boundaryOffset) < .01f, "Bullseye/deck/barriers separated during recovery");
             }

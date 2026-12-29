@@ -70,26 +70,44 @@ public static class CheckFreeFallRounds
             var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>();
             Fresh(game, 1); Launch(game);
             var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            Vector3 column = Vector3.ProjectOnPlane(course.TargetPoint - Chest(game).position, Vector3.up);
+            foreach (var body in Bodies(game)) { body.position += column; body.linearVelocity = Vector3.down * 38f; }
+            Physics.SyncTransforms();
+            Call(course, "ObstacleImpact");
+            foreach (var ring in course.LaunchRings)
+                Call(ring, "CheckPassage", ring.transform.position - ring.transform.forward, ring.transform.position + ring.transform.forward);
+            Vector3 onRoute = Chest(game).position;
+            Call(course, "Step", game, onRoute, onRoute, Bodies(game), true);
+            Check(course.LaunchRings.All(r => r.Scored) && !course.LandingRecovered && Mathf.Abs(course.LandingDeck.bounds.max.y) < .01f,
+                "Touching a ring and then clearing the launch rings shortened the fall");
+            typeof(FreeFallCourse).GetProperty("DescentTime", F).SetValue(course, 4f);
             foreach (var body in Bodies(game)) { body.position += Vector3.right * 180f; body.linearVelocity = Vector3.down * 38f; }
             Physics.SyncTransforms();
             Vector3 point = Chest(game).position;
             Call(course, "Step", game, point, point, Bodies(game), true);
             Check(!course.LandingRecovered && course.LandingDeck.bounds.max.y < 1f, "A clean off-center ejection triggered recovery without an obstacle impact");
             Call(course, "ObstacleImpact");
-            typeof(FreeFallCourse).GetProperty("DescentTime", F).SetValue(course, 4f);
+            typeof(FreeFallCourse).GetProperty("DescentTime", F).SetValue(course, 8f);
             foreach (var body in Bodies(game)) body.position += Vector3.right * 180f;
             Physics.SyncTransforms();
             point = Chest(game).position;
             Call(course, "Step", game, point, point, Bodies(game), true);
             Check(!course.LandingRecovered, "An expired impact triggered recovery later in the flight");
             float altitude = Altitude(game);
+            var heights = course.Obstacles.Select(o => o.transform.position.y).ToArray();
+            int bonusBefore = course.BonusScore;
             Call(course, "ObstacleImpact");
             Call(course, "Step", game, point, point, Bodies(game), true);
-            Check(course.LandingRecovered && course.TargetPoint.y > 1500f, "Actual off-course impact did not bring the landing closer");
+            Check(course.LandingRecovered && Mathf.Abs(course.LandingDeck.bounds.max.y) < .01f && Mathf.Abs(course.TargetPoint.y - .03f) < .01f,
+                "Impact lifted the landing above altitude zero");
+            Check(Mathf.Abs(course.TargetPoint.x - point.x) < .01f && Mathf.Abs(course.TargetPoint.z - point.z) < .01f, "Route did not recenter horizontally");
+            Check(course.Obstacles.Min(o => o.transform.position.y) < 241f && course.Obstacles.Max(o => o.transform.position.y) > 2129f, "Impact shortened the encounter column");
+            Check(heights.SequenceEqual(course.Obstacles.Select(o => o.transform.position.y)) && course.BonusScore == bonusBefore,
+                "Realignment moved encounter heights or awarded a phantom ring pass");
             Check(Altitude(game) > 2200f && Mathf.Abs(Altitude(game) - altitude) < .01f && Chest(game).position == point, "Moving the platform changed altitude or teleported the character");
             Call(course, "Award", course.Obstacles[0], "RING PASS", 250);
             Call(course, "Land", course.TargetPoint);
-            Check(Altitude(game) > 2200f, "Landing forced current altitude to zero on a raised deck");
+            Check(Altitude(game) == 0f, "Landing at ground level did not show zero altitude");
             game = await Next(game); Fresh(game, 2); Launch(game);
             course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
             var rig = TestAccess.Get(game, "driver");
@@ -105,7 +123,7 @@ public static class CheckFreeFallRounds
             }
             Check(seen.Count == 3, "Clean second round did not reveal rings, dartboards and crates");
             game = await Next(game); Fresh(game, 3); Launch(game);
-            return "PASS: ground-relative altitude unchanged by recovery; collision-gated recovery; recovered round 1 resets into a clean full round 2 with all three encounter types; round 3 is fresh too";
+            return "PASS: ground stays at altitude zero, recovery only shifts horizontally and retains the full encounter column; recovered round 1 resets into a clean full round 2 with all three encounter types; round 3 is fresh too";
         }
         finally { Physics.simulationMode = mode; UnityEngine.Random.state = random; carry.SetValue(null, savedCarry); SceneManager.LoadScene("MainMenu"); }
     }

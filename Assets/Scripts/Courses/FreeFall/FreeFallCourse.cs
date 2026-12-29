@@ -201,25 +201,24 @@ public sealed class FreeFallCourse : MonoBehaviour
     void RecoverCourse(Vector3 position)
     {
         if (DescentTime > recoveryUntil) return;
-        if (landingRecovered || position.y - target.position.y < 450f) return;
+        if (position.y - GroundLevel < 450f) return;
         FreeFallObstacle next = null;
         foreach (var obstacle in obstacles)
             if (!obstacle.Scored && obstacle.transform.position.y < position.y &&
                 (!next || obstacle.transform.position.y > next.transform.position.y)) next = obstacle;
         if (!next || Vector3.ProjectOnPlane(next.transform.position - position, Vector3.up).magnitude < 55f) return;
-        // A missed route gets a short recovery approach instead of a minute over empty water.
+        // Recenter the route horizontally; ground and every encounter keep their altitude.
         landingRecovered = true;
-        landingPlatform.position += new Vector3(position.x - target.position.x,
-            position.y - 380f - target.position.y, position.z - target.position.z);
+        recoveryUntil = -1f;
+        landingPlatform.position = new Vector3(landingPlatform.position.x + position.x - target.position.x,
+            platformStartPosition.y, landingPlatform.position.z + position.z - target.position.z);
         foreach (var obstacle in obstacles)
         {
-            float below = position.y - obstacle.transform.position.y;
-            if (obstacle.Scored || below < 70f || below > 320f) continue;
-            obstacle.transform.position = new Vector3(position.x + UnityEngine.Random.Range(-10f, 10f),
-                obstacle.transform.position.y, position.z + UnityEngine.Random.Range(-10f, 10f));
-            obstacle.Revealed = true;
+            if (obstacle.Scored || position.y - obstacle.transform.position.y < 70f) continue;
+            obstacle.transform.position = new Vector3(target.position.x + obstacle.CourseOffset.x,
+                obstacle.transform.position.y, target.position.z + obstacle.CourseOffset.y);
         }
-        Notice = "RECOVERY LANDING AHEAD"; NoticeUntil = Time.time + 3f;
+        Notice = "COURSE REALIGNED"; NoticeUntil = Time.time + 3f;
         Physics.SyncTransforms();
     }
 
