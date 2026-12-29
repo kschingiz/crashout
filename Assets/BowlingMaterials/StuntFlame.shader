@@ -4,7 +4,7 @@ Shader "Crashout/Stunt flame"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        // Premultiplied alpha retains the orange body against the daylight sky.
+        // Premultiplied alpha retains the red-orange body against the daylight sky.
         Blend One OneMinusSrcAlpha
         ZWrite Off
         Cull Off
@@ -37,9 +37,9 @@ Shader "Crashout/Stunt flame"
                 float alpha=smoothstep(0,.48,density)*i.color.a*
                     smoothstep(0,.08,y)*(1-smoothstep(.9,1,y));
                 float heat=saturate(density*1.05+(1-y)*.08);
-                half3 color=lerp(half3(.9,.025,.001),half3(1.6,.32,.008),smoothstep(0,.45,heat));
-                color=lerp(color,half3(2.0,.55,.025),smoothstep(.5,.95,heat));
-                color=lerp(color,half3(2.3,.82,.12),smoothstep(.94,1,heat));
+                half3 color=lerp(half3(.85,.008,.001),half3(1.6,.13,.003),smoothstep(0,.45,heat));
+                color=lerp(color,half3(2.0,.30,.008),smoothstep(.5,.95,heat));
+                color=lerp(color,half3(2.2,.43,.025),smoothstep(.94,1,heat));
                 half3 tinted=color*i.color.rgb;
                 alpha*=smoothstep(0,.5,alpha);
                 half4 c=half4(tinted,alpha);

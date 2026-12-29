@@ -22,7 +22,7 @@ Shader "Crashout/Ring glow"
             {
                 half edge = pow(saturate(1 - abs(i.uv.y * 2 - 1)), .7);
                 half alpha = edge * .9;
-                half4 c = half4(half3(1.25, .28, .01), alpha);
+                half4 c = half4(half3(1.25, .10, .004), alpha);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 c.rgb *= alpha;
                 return c;
