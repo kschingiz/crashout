@@ -45,7 +45,8 @@ public static class CheckSharedAirSteering
                     var forward = Vector3.ProjectOnPlane(baseline, Vector3.up).normalized;
                     if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
                     var side = Vector3.Cross(Vector3.up, forward);
-                    foreach (var input in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down, Vector2.right * .2f })
+                    bool forwardThrust = scene is "RingOfFire" or "FreeFall";
+                    foreach (var input in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down, Vector2.right * .2f, Vector2.up * .2f, new Vector2(.6f,.8f), Vector2.zero })
                     {
                         for (int i = 0; i < bodies.Length; i++)
                         {
@@ -59,7 +60,11 @@ public static class CheckSharedAirSteering
                         apply.Invoke(controller, new object[] { input });
                         Vector3 force = chest.GetAccumulatedForce() - before;
                         Vector3 direction = side * input.x + forward * input.y;
-                        Check(Vector3.Dot(force, direction) > 1f, scene + ": joystick did not pull the chest " + input);
+                        bool ignoredTop = !forwardThrust && input.x == 0f && input.y >= 0f;
+                        if (ignoredTop || input == Vector2.zero) Check(force.sqrMagnitude < .001f, scene + ": ignored/neutral input added thrust " + input);
+                        else Check(Vector3.Dot(force, direction) > 1f, scene + ": joystick did not pull the chest " + input);
+                        if (!forwardThrust)
+                            Check(Vector3.Dot(force, forward) <= .01f && (input.y < 0f || Mathf.Abs(Vector3.Dot(force,forward)) < .01f), scene + ": forward force is enabled " + input);
                         for (int i = 0; i < bodies.Length; i++)
                         {
                             Check((bodies[i].position - positions[i]).sqrMagnitude < .00001f, scene + ": steering teleported a body");
@@ -73,7 +78,22 @@ public static class CheckSharedAirSteering
                             Physics.Simulate(Time.fixedDeltaTime);
                         }
                         var after = bodies.Aggregate(Vector3.zero, (v, b) => v + b.linearVelocity * b.mass) / bodies.Sum(b => b.mass);
-                        Check(Vector3.Dot(after - baseline, direction) > .2f, scene + ": chest force did not carry the ragdoll " + input);
+                        if (ignoredTop || input == Vector2.zero)
+                            Check(Vector3.ProjectOnPlane(after - baseline, Vector3.up).magnitude < .03f, scene + ": ignored top input changed flight momentum");
+                        else Check(Vector3.Dot(after - baseline, direction) > .2f, scene + ": chest force did not carry the ragdoll " + input);
+                        cases++;
+                    }
+                    foreach (float speed in new[] { .25f, 1.5f })
+                    foreach (var input in new[] { Vector2.up, Vector2.zero, new Vector2(.6f,.8f) })
+                    {
+                        for (int i = 0; i < bodies.Length; i++) { bodies[i].position = positions[i]; bodies[i].linearVelocity = baseline * speed; bodies[i].angularVelocity = Vector3.zero; }
+                        Physics.SyncTransforms();
+                        Vector3 before = chest.GetAccumulatedForce();
+                        apply.Invoke(controller, new object[] { input });
+                        float thrust = Vector3.Dot(chest.GetAccumulatedForce() - before, forward);
+                        if (!forwardThrust) Check(Mathf.Abs(thrust) < .01f, scene + ": input restored/braked forward momentum after a speed change: " + input);
+                        else if (speed < 1f) Check(thrust > 1f, scene + ": aerial course lost forward control");
+                        Physics.Simulate(Time.fixedDeltaTime);
                         cases++;
                     }
                     TestAccess.Run(game, "ToggleMenu");
@@ -100,7 +120,7 @@ public static class CheckSharedAirSteering
                     phaseField.SetValue(game, Enum.Parse(phaseField.FieldType, "Result"));
                     Check(!(bool)TestAccess.Get(game, "CanAirSteer"), scene + ": results allow steering");
                 }
-            return $"PASS: {cases} physical joystick checks (including partial input) across all seven stunts and both characters; forces target chest only, joints carry limbs, no teleports, shared controller and pause/splash/landing/results and Football-judgment guards";
+            return $"PASS: {cases} physical joystick checks (including partial/diagonal input and collision/overspeed momentum) across all seven stunts and both characters; forward thrust only in Ring of Fire/Free Fall, other stunts ignore top input without restoring lost speed, sideways/braking forces target chest only, joints carry limbs, no teleports, shared controller and pause/splash/landing/results and Football-judgment guards";
         }
         finally
         {

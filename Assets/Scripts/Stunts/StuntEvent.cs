@@ -20,6 +20,7 @@ public abstract class StuntEvent : MonoBehaviour
     internal virtual float GravityScale => 1f;
     internal virtual float MaxRagdollSpeed => float.PositiveInfinity;
     internal virtual bool AllowsAirInput => true;
+    internal virtual bool AllowsForwardAirThrust => false;
     internal virtual float ResultDelay => .9f;
     internal virtual float Measurement => 0f;
     internal virtual bool HasSettled => true;

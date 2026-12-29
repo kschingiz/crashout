@@ -199,7 +199,7 @@ public sealed class StuntManager : MonoBehaviour
         ResetControls();
         ejected = true;
         driver.Launch(velocity, carBody, !Event.UsesCar);
-        airSteering = new AirSteering(driver, flightHeading);
+        airSteering = new AirSteering(driver, flightHeading, Event.AllowsForwardAirThrust);
         foreach (var body in driver.Bodies)
         {
             if (float.IsFinite(Event.MaxRagdollSpeed))
@@ -237,7 +237,7 @@ public sealed class StuntManager : MonoBehaviour
 
     internal void SetAirSteeringReference(Vector3 heading, float speed)
     {
-        airSteering = new AirSteering(driver, heading);
+        airSteering = new AirSteering(driver, heading, Event.AllowsForwardAirThrust);
         airSteering.SetForwardSpeed(speed);
     }
 

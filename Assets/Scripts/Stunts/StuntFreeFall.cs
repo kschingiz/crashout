@@ -3,6 +3,7 @@ using UnityEngine;
 public sealed class StuntFreeFall : StuntEvent
 {
     [SerializeField] FreeFallCourse freeFall;
+    internal override bool AllowsForwardAirThrust => true;
     public override StuntKind Kind => StuntKind.FreeFall;
     internal override bool AllowsAirInput => !freeFall.Landed;
     internal override bool AppliesCustomGravity => true;
