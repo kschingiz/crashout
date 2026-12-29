@@ -57,7 +57,7 @@ public static class FreeFallSceneBuilder
             var rim = (LineRenderer)sourceRings.GetArrayElementAtIndex(i).objectReferenceValue;
             rim.transform.SetParent(root, true);
             foreach (Transform child in rim.transform.Cast<Transform>().ToArray())
-                if (!child.GetComponent<ParticleSystem>()) UnityEngine.Object.DestroyImmediate(child.gameObject);
+                if (!child.GetComponent<ParticleSystem>() && child.name != "Ring glow") UnityEngine.Object.DestroyImmediate(child.gameObject);
             rim.transform.position += Vector3.up * (FreeFallCourse.SpawnHeight + 2.4f);
             rim.name = "Launch fire ring " + (i + 1);
             var body = rim.gameObject.AddComponent<Rigidbody>();

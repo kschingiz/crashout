@@ -81,6 +81,7 @@ public static class FireRingSceneBuilder
             foreach (var flames in ring.GetComponentsInChildren<ParticleSystem>())
             {
                 var shape = flames.shape; shape.radius = radius;
+                FireRingVisuals.Apply(flames, FireRingVisuals.Material());
             }
             rims.GetArrayElementAtIndex(i).objectReferenceValue = ring;
             foreach (int side in new[] { -1, 1 })

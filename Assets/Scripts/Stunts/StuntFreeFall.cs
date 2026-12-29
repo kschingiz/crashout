@@ -20,6 +20,7 @@ public sealed class StuntFreeFall : StuntEvent
         Game.CarController.maxAcceleration *= 1.35f;
         Game.Camera.farClipPlane = 5000f;
         Game.Camera.nearClipPlane = .12f;
+        RenderSettings.fogColor = new Color(.18f, .28f, .34f);
         RenderSettings.fogStartDistance = 600f;
         RenderSettings.fogEndDistance = 4000f;
     }

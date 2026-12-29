@@ -67,3 +67,20 @@ At the apex, the shared chest-force steering resets its neutral forward speed an
 Free Fall is the seventh normal stunt card, included in Android/Web release builds. It has local records; UGS boards remain limited to the six configured events. The separate demo shortcut/build command is removed.
 
 At the start of descent, rings, dartboards, crates and the landing bullseye share one center aligned to the actual ejection and expected momentum. Targets have at most 12 m of offset per horizontal axis; offsets taper below 700 m and reach zero at the last target. Revealing a target never independently moves it away from the shared course. Ring contacts release after 0.08 seconds, and collision stabilization caps mass-center sideways speed at 18 m/s and upward rebounds during descent at 6 m/s without removing relative limb motion. Within two seconds of descent following an obstacle collision, if a fall is more than 55 m off the next encounter with at least 450 m to go, the remaining course and landing platform recenter horizontally. Ground always remains at altitude zero, all encounter heights stay unchanged, and the full descent is preserved. Scored or immediately adjacent encounters remain fixed so realignment cannot award phantom ring passes. The deck, bullseye and concrete boundaries move together and lock during the final approach. Each round explicitly restores the original platform pose and clears recovery, score, descent and obstacle state before generating a fresh course.
+
+## Visual treatment
+
+Style: sunlit industrial harbor, readable stunt targets, restrained camera effects. Palette: deep water #163746, cool haze #2E4757, worn steel #6D7378, asphalt #3F3D39, warm light #FFF2DC, fire accent #FF9B25. Mood: warm daylight against cool ocean shadows.
+
+The Built-in renderer uses `CameraFinish` for quarter-resolution selective bloom, filmic highlight roll-off, mild color grading, FXAA and subtle edge shading. HDR camera rendering disables MSAA to avoid combining the existing high multisample setting with an HDR buffer. Camera effects leave the HUD untouched. Rings retain their physical dimensions but gain a continuous emissive core and camera-facing flames. High-altitude water fades small wave normals and sharp glints to reduce the repetitive pattern. Free Fall's downward framing keeps upcoming targets inside the view. No rendering-pipeline replacement or extra package is required.
+
+Visual review (gameplay, nearby target, character and score-feedback captures in `output/visual-polish`):
+
+- Palette discipline: 3/5 → 4/5 — warm fire accents and cooler water are more distinct.
+- Style uniformity: 3/5 → 3/5 — existing industrial assets and HUD retained; no model/art replacement.
+- Lighting depth: 2/5 → 3/5 — warm key light, cool ambient, softer highlights.
+- Silhouette: 3/5 → 3/5 — the existing character remains readable at the gameplay distance.
+- UI intentionality: 4/5 → 4/5 — existing themed HUD remains outside the post-processing pass.
+- Feedback visibility: 2/5 → 4/5 — rings have a continuous core and visible flame cards; the opening fits inside the downward view.
+
+Verified: supported shaders and rendering across all seven stunt scenes, settings restored when the finish is disabled, unchanged particle cap and non-colliding glow geometry, two full Free Fall runs, ground/landing camera clearance and ring-camera stability. No packages or external assets were added. URP volume setup was skipped because the project uses the Built-in renderer. Phone GPU frame time, battery use and thermal behavior remain unmeasured; this is a first visual pass, with environment art and cloud depth still open work.

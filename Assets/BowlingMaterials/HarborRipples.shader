@@ -71,6 +71,8 @@ Shader "Crashout/Harbor Ripples"
                 slope += detail * (.09 * float2(.65, .30) * cos(ripple)
                                   + .045 * float2(-1.4, .9) * cos(crossRipple));
                 slope += detail * detail * .013 * float2(3.1, 1.9) * cos(dot(p, float2(3.1, 1.9)) - t * 2.7);
+                float aerial = smoothstep(100, 650, length(_WorldSpaceCameraPos - input.world));
+                slope *= lerp(1, .12, aerial);
                 half3 normal = normalize(float3(-slope.x, 1, -slope.y));
                 half3 view = normalize(_WorldSpaceCameraPos - input.world);
                 half3 reflected = reflect(-view, normal);
@@ -79,12 +81,12 @@ Shader "Crashout/Harbor Ripples"
                 half3 reflection = lerp(sky, environment, .45);
                 half fresnel = .04 + .96 * pow(1 - saturate(dot(normal, view)), 5);
                 half3 background = OceanBackground(-view);
-                half3 deep = lerp(half3(.025, .16, .20), background, .35)
+                half3 deep = lerp(half3(.018, .11, .16), background, .16)
                            + sin(ripple) * detail * half3(.003, .012, .014);
                 half3 color = lerp(deep, reflection, .22 + fresnel * .70);
                 half3 light = normalize(_WorldSpaceLightPos0.xyz);
                 half glint = pow(saturate(dot(normal, normalize(view + light))), lerp(36, 120, detail));
-                color += glint * _LightColor0.rgb * 1.5;
+                color += glint * _LightColor0.rgb * lerp(1.5, .10, aerial);
                 half4 output = half4(color, 1);
                 UNITY_APPLY_FOG(input.fogCoord, output);
                 // Match the skybox before the camera clips the surface, including from high jump views.

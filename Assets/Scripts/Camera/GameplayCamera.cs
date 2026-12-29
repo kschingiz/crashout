@@ -18,7 +18,11 @@ internal sealed class GameplayCamera
     Transform ignoredObstacles;
     bool followingFreeFall;
 
-    public GameplayCamera(Camera camera) { cam = camera; baseFieldOfView = camera.fieldOfView; }
+    public GameplayCamera(Camera camera)
+    {
+        cam = camera; baseFieldOfView = camera.fieldOfView;
+        if (!camera.TryGetComponent<CameraFinish>(out _)) camera.gameObject.AddComponent<CameraFinish>();
+    }
 
     public void Follow(Frame frame, bool snap)
     {
@@ -44,8 +48,8 @@ internal sealed class GameplayCamera
         {
             float blend = snap ? 1f : 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime);
             if (followingFreeFall) cam.transform.position += focus - cameraFocus;
-            cam.transform.position = Vector3.Lerp(cam.transform.position, focus + new Vector3(0f, 3.8f, -2.4f), blend);
-            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(new Vector3(0f, -12f, 5f)), blend);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, focus + new Vector3(0f, 5f, -1.8f), blend);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(new Vector3(0f, -12f, 2f)), blend);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 62f, blend);
             cameraFocus = focus;
             followingFreeFall = true;
