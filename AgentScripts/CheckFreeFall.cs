@@ -64,7 +64,7 @@ public static class CheckFreeFall
             var countdownHud = Call(game, "CaptureHud", true);
             Check((float)countdownHud.GetType().GetField("Altitude").GetValue(countdownHud) > 2200f, "Pre-ejection altitude is missing or measured from the runway");
             EdgeLaunch(game);
-            Check(course.Obstacles.Count == 18 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Ring) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Dartboard) == 9, "Descent does not have nine rings and nine dartboards");
+            Check(course.Obstacles.Count == 27 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Crate) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Ring) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Dartboard) == 9, "Descent does not have nine rings, nine dartboards and nine bonus crates");
             Check(course.Obstacles.All(o => Mathf.Abs(o.transform.position.x - course.TargetPoint.x) <= 20.01f && Mathf.Abs(o.transform.position.z - course.TargetPoint.z) <= 20.01f), "Targets are outside steerable offsets");
             Check(course.Obstacles.Min(o => o.transform.position.y) >= 239f && course.Obstacles.Max(o => o.transform.position.y) < FreeFallCourse.SpawnHeight - 100f, "No clear final approach or transition space");
             var first = course.Obstacles[0];
@@ -93,7 +93,7 @@ public static class CheckFreeFall
             Check(!(bool)Call(game, "ScoreDartTile", tile, Chest(game), 500, 38f), "Dartboard scored twice");
             Check(!(bool)Call(game.Event, "ReadyToFinish", 10f, 200f), "A timer can end the demo before reaching ground");
             Check(!course.Landed, "An intro hoop or dartboard incorrectly counted as landing");
-            return "PASS: sky ramp/car countdown, seven intro hoops, 18 bounded random descent targets, clear final approach, physical scoring/idempotence, and no early timeout/false landing";
+            return "PASS: sky ramp/car countdown, seven intro hoops, 18 bounded random descent targets plus nine bonus crates, clear final approach, physical scoring/idempotence, and no early timeout/false landing";
         }
         finally { SceneManager.LoadScene("MainMenu"); }
     }

@@ -219,20 +219,9 @@ internal sealed class VehicleEffects
                 crate, crate.transform.position, crate.transform.rotation, out _, out _)) continue;
 
             Vector3 center = crate.bounds.center;
-            Vector3 kick = Vector3.ClampMagnitude(carBody.GetPointVelocity(center) * .35f, 12f);
             crate.enabled = false;
             if (i < crateSkins.Length && crateSkins[i]) crateSkins[i].gameObject.SetActive(false);
-            foreach (Rigidbody piece in crate.GetComponentsInChildren<Rigidbody>())
-            {
-                piece.GetComponent<Renderer>().enabled = true;
-                piece.detectCollisions = false;
-                piece.isKinematic = false;
-                Vector3 outward = Vector3.ProjectOnPlane(piece.worldCenterOfMass - center, Vector3.up);
-                piece.linearVelocity = kick + outward.normalized * Random.Range(2f, 4f)
-                    + Vector3.up * Random.Range(3f, 5f);
-                piece.angularVelocity = Random.onUnitSphere * Random.Range(5f, 11f);
-                Object.Destroy(piece.gameObject, 1.2f);
-            }
+            CrateEffects.Scatter(crate.GetComponentsInChildren<Rigidbody>(), center, carBody.GetPointVelocity(center));
         }
     }
 

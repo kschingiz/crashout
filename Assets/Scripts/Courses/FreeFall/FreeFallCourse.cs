@@ -68,6 +68,11 @@ public sealed class FreeFallCourse : MonoBehaviour
             offset = new Vector2(Mathf.Clamp(offset.x, -ObjectHalfSize, ObjectHalfSize), Mathf.Clamp(offset.y, -ObjectHalfSize, ObjectHalfSize));
             float height = Mathf.Lerp(SpawnHeight - 150f, 240f, layer / (float)(Layers - 1));
             Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(offset.x, height, offset.y));
+            if (layer % 2 == 0 && layer < Layers - 1)
+            {
+                float nextHeight = Mathf.Lerp(SpawnHeight - 150f, 240f, (layer + 1) / (float)(Layers - 1));
+                Add(cratePrefab, new Vector3(offset.x, (height + nextHeight) * .5f, offset.y));
+            }
         }
         void Add(GameObject prefab, Vector3 offset)
         {

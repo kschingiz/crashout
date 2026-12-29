@@ -12,6 +12,11 @@ public sealed class FreeFallObstacle : MonoBehaviour
     internal Vector2 CourseOffset { get; set; }
     internal bool Revealed { get; set; }
     bool releasing;
+    void Awake()
+    {
+        if (kind == Type.Crate)
+            foreach (var piece in pieces) piece.GetComponent<Renderer>().enabled = false;
+    }
     internal bool TryScore()
     {
         if (Scored) return false;
@@ -34,7 +39,10 @@ public sealed class FreeFallObstacle : MonoBehaviour
         if (kind == Type.Crate && !Scored)
         {
             Course.Award(this, "CRATE", 100);
-            BreakApart();
+            GetComponent<Collider>().enabled = false;
+            GetComponent<Renderer>().enabled = false;
+            CrateEffects.Scatter(pieces, transform.position, collision.relativeVelocity);
+            Course.Release(this);
         }
         else if (kind == Type.Ring && !releasing)
         {

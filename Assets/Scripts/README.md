@@ -60,7 +60,7 @@ Ring of Fire automatic fence ejection uses zero charge. Holding charge at the fe
 
 ## Free Fall
 
-**Build → Rebuild Free Fall** creates the 185 m driving runway and elevated car ramp at 2,280 m, seven introductory fire hoops, and a separate ground-level bullseye deck. Each round builds 18 descent targets (nine rings and nine dartboards) with bounded random horizontal offsets; only nearby targets are active, and the last 240 m stay clear for landing. The launch deck is ignored by the ejected ragdoll so returning toward it cannot end the drop early. Only landing surfaces end the descent.
+**Build → Rebuild Free Fall** creates the 185 m driving runway and elevated car ramp at 2,280 m, seven introductory fire hoops, and a separate ground-level bullseye deck. Each round builds 18 descent targets (nine rings and nine dartboards), plus nine optional +100-point crates halfway between alternating target layers with bounded random horizontal offsets; only nearby targets are active, and the last 240 m stay clear for landing. The launch deck is ignored by the ejected ragdoll so returning toward it cannot end the drop early. Only landing surfaces end the descent.
 
 At the apex, the shared chest-force steering resets its neutral forward speed and aligns with the downward camera. The camera blends into the descent view. The fall speed is capped at 38 m/s, the HUD shows height remaining above the active landing deck, and there is no timer that ends a still-airborne run. Full-flight checks currently measure about 66 seconds descending and 73 seconds from ejection to results.
 
