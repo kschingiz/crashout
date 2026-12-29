@@ -16,7 +16,7 @@ public sealed class CameraFinish : MonoBehaviour
         if (!shader || !shader.isSupported) return;
         material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
         camera.allowHDR = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
-        camera.allowMSAA = false;
+        camera.allowMSAA = true;
     }
 
     void OnRenderImage(RenderTexture source, RenderTexture destination)

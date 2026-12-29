@@ -36,6 +36,7 @@ public static class StuntVisualPolish
                 RenderSettings.ambientGroundColor = new Color(.19f, .17f, .15f);
                 foreach (var particles in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Where(p => p.name == "Flames"))
                 { FireRingVisuals.Apply(particles, fire); emitters++; }
+                if (scene.name == "Football") FootballNetVisuals.Apply(GameObject.Find("Football goal installation").transform);
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);
             }

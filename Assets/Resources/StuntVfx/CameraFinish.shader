@@ -8,25 +8,35 @@ Shader "Hidden/Crashout/Camera finish"
         #include "UnityCG.cginc"
         sampler2D _MainTex, _GlowTex;
         float4 _MainTex_TexelSize;
+        struct ScreenInput { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float2 sourceUv:TEXCOORD1; };
+        ScreenInput Vert(appdata_img v)
+        {
+            v2f_img screen = vert_img(v);
+            ScreenInput o; o.pos = screen.pos; o.uv = screen.uv; o.sourceUv = screen.uv;
+            #if UNITY_UV_STARTS_AT_TOP
+            if (_MainTex_TexelSize.y < 0) o.sourceUv.y = 1 - o.sourceUv.y;
+            #endif
+            return o;
+        }
         half3 Bright(float2 uv)
         {
             half3 c = tex2D(_MainTex, uv).rgb;
             half peak = max(c.r, max(c.g, c.b));
             return c * max(0, peak - 1.15) / max(peak, .001);
         }
-        half4 Extract(v2f_img i) : SV_Target
+        half4 Extract(ScreenInput i) : SV_Target
         {
             float2 t = _MainTex_TexelSize.xy;
-            return half4((Bright(i.uv + t) + Bright(i.uv - t) + Bright(i.uv + float2(t.x, -t.y)) + Bright(i.uv + float2(-t.x, t.y))) * .25, 1);
+            return half4((Bright(i.sourceUv + t) + Bright(i.sourceUv - t) + Bright(i.sourceUv + float2(t.x, -t.y)) + Bright(i.sourceUv + float2(-t.x, t.y))) * .25, 1);
         }
-        half4 Blur(v2f_img i) : SV_Target
+        half4 Blur(ScreenInput i) : SV_Target
         {
             float2 t = _MainTex_TexelSize.xy * 1.5;
-            half3 c = tex2D(_MainTex, i.uv).rgb * .25;
-            c += (tex2D(_MainTex, i.uv + float2(t.x, 0)).rgb + tex2D(_MainTex, i.uv - float2(t.x, 0)).rgb
-                + tex2D(_MainTex, i.uv + float2(0, t.y)).rgb + tex2D(_MainTex, i.uv - float2(0, t.y)).rgb) * .125;
-            c += (tex2D(_MainTex, i.uv + t).rgb + tex2D(_MainTex, i.uv - t).rgb
-                + tex2D(_MainTex, i.uv + float2(t.x, -t.y)).rgb + tex2D(_MainTex, i.uv + float2(-t.x, t.y)).rgb) * .0625;
+            half3 c = tex2D(_MainTex, i.sourceUv).rgb * .25;
+            c += (tex2D(_MainTex, i.sourceUv + float2(t.x, 0)).rgb + tex2D(_MainTex, i.sourceUv - float2(t.x, 0)).rgb
+                + tex2D(_MainTex, i.sourceUv + float2(0, t.y)).rgb + tex2D(_MainTex, i.sourceUv - float2(0, t.y)).rgb) * .125;
+            c += (tex2D(_MainTex, i.sourceUv + t).rgb + tex2D(_MainTex, i.sourceUv - t).rgb
+                + tex2D(_MainTex, i.sourceUv + float2(t.x, -t.y)).rgb + tex2D(_MainTex, i.sourceUv + float2(-t.x, t.y)).rgb) * .0625;
             return half4(c, 1);
         }
         half3 Antialias(float2 uv)
@@ -49,31 +59,35 @@ Shader "Hidden/Crashout/Camera finish"
             half luma = dot(wide, weights);
             return luma < low || luma > high ? pair : wide;
         }
-        half4 Finish(v2f_img i) : SV_Target
+        half4 Finish(ScreenInput i) : SV_Target
         {
-            half3 c = Antialias(i.uv) + tex2D(_GlowTex, i.uv).rgb * .28;
+            half3 c = Antialias(i.sourceUv) + tex2D(_GlowTex, i.uv).rgb * .28;
             c *= half3(1.045, 1.015, .985);
             half luminance = dot(c, half3(.2126, .7152, .0722));
             c = max(0, lerp(luminance.xxx, c, 1.06));
             c = max(0, (c - .18) * 1.06 + .18);
-            c = saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
+            half3 mapped = saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
+            half peak = max(c.r, max(c.g, c.b));
+            half chroma = (peak - min(c.r, min(c.g, c.b))) / max(peak, .001);
+            half3 preserved = c * max(mapped.r, max(mapped.g, mapped.b)) / max(peak, .001);
+            c = lerp(mapped, preserved, smoothstep(1, 1.75, peak) * smoothstep(.2, .5, chroma));
             float2 edge = i.uv - .5;
             c *= 1 - dot(edge, edge) * .11;
             return half4(c, 1);
         }
         ENDCG
         Pass { CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex Vert
             #pragma fragment Extract
             ENDCG
         }
         Pass { CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex Vert
             #pragma fragment Blur
             ENDCG
         }
         Pass { CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex Vert
             #pragma fragment Finish
             ENDCG
         }

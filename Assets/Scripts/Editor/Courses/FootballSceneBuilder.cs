@@ -136,14 +136,7 @@ public static class FootballSceneBuilder
     static void CombineNet()
     {
         var parts=root.GetComponentsInChildren<MeshFilter>().Where(part=>part.name.Contains(" net") && part.GetComponent<Renderer>().enabled).ToArray();
-        var mesh=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/FootballMaterials/Goal net.asset");
-        if(!mesh) { mesh=new Mesh {name="Football net weave"}; AssetDatabase.CreateAsset(mesh,"Assets/FootballMaterials/Goal net.asset"); }
-        mesh.Clear();
-        mesh.CombineMeshes(parts.Select(part=>new CombineInstance {mesh=part.sharedMesh,transform=root.worldToLocalMatrix*part.transform.localToWorldMatrix}).ToArray());
-        EditorUtility.SetDirty(mesh);
-        var net=new GameObject("Goal net weave",typeof(MeshFilter),typeof(MeshRenderer));
-        net.transform.SetParent(root,false);net.GetComponent<MeshFilter>().sharedMesh=mesh;
-        net.GetComponent<Renderer>().sharedMaterial=white;
+        FootballNetVisuals.Apply(root);
         foreach(var part in parts) UnityEngine.Object.DestroyImmediate(part.gameObject);
     }
 

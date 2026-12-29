@@ -3,7 +3,7 @@ Shader "Crashout/Ring glow"
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
-        Blend One One
+        Blend One OneMinusSrcAlpha
         Cull Off ZWrite Off
         Pass
         {
@@ -21,8 +21,10 @@ Shader "Crashout/Ring glow"
             half4 frag(v2f i):SV_Target
             {
                 half edge = pow(saturate(1 - abs(i.uv.y * 2 - 1)), .7);
-                half4 c = half4(half3(3.8, 1.45, .08) * edge, 1);
-                UNITY_APPLY_FOG_COLOR(i.fogCoord, c, half4(0,0,0,0));
+                half alpha = edge * .9;
+                half4 c = half4(half3(1.25, .28, .01), alpha);
+                UNITY_APPLY_FOG(i.fogCoord, c);
+                c.rgb *= alpha;
                 return c;
             }
             ENDCG

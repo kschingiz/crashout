@@ -81,6 +81,25 @@ public static class CheckVisualPolish
             SceneManager.LoadScene("MainMenu");
         }
     }
+    public static async Task<string> SkyFire()
+    {
+        var load = SceneManager.LoadSceneAsync("FreeFall"); while (!load.isDone) await Task.Delay(20); await Task.Delay(100);
+        var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>(); game.enabled = false;
+        try
+        {
+            var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            var ring = course.LaunchRings[3].transform;
+            foreach (var particles in course.LaunchRings.SelectMany(r => r.GetComponentsInChildren<ParticleSystem>()))
+            { particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); particles.useAutoRandomSeed = false; particles.randomSeed = 42; particles.Simulate(.8f, true, true); }
+            var camera = (Camera)TestAccess.Get(game, "cam");
+            camera.transform.position = ring.position - ring.forward * 22f; camera.transform.LookAt(ring.position); camera.fieldOfView = 60f;
+            Render(camera, Path.GetFullPath("output/visual-polish/fire-sky.png"));
+            Render(camera, Path.GetFullPath("output/visual-polish/fire-sky-sdr.png"), false);
+            return "Captured orange fire against a bright sky with the finishing pass enabled";
+        }
+        finally { SceneManager.LoadScene("MainMenu"); }
+    }
+
     public static async Task<string> Verify()
     {
         var errors = new System.Collections.Generic.List<string>();
@@ -96,7 +115,7 @@ public static class CheckVisualPolish
                 var game = UnityEngine.Object.FindAnyObjectByType<StuntManager>(); game.enabled = false;
                 var camera = (Camera)TestAccess.Get(game, "cam");
                 var finish = camera.GetComponent<CameraFinish>();
-                if (!finish || camera.GetComponents<CameraFinish>().Length != 1 || camera.allowMSAA || !camera.allowHDR)
+                if (!finish || camera.GetComponents<CameraFinish>().Length != 1 || !camera.allowMSAA || !camera.allowHDR)
                     throw new Exception(kind + ": finishing pass/HDR/AA setup is invalid");
                 var material = (Material)typeof(CameraFinish).GetField("material", F).GetValue(finish);
                 if (!material || material.passCount != 3 || !material.shader.isSupported) throw new Exception("Camera effect shader is missing or unsupported");
@@ -116,7 +135,7 @@ public static class CheckVisualPolish
                 Render(camera, Path.GetFullPath("output/visual-polish/verify-" + kind + ".png"));
                 scenes++;
             }
-            foreach (string name in new[] { "Hidden/Crashout/Camera finish", "Crashout/Ring glow", "Crashout/Stunt flame", "Crashout/Harbor Ripples" })
+            foreach (string name in new[] { "Hidden/Crashout/Camera finish", "Crashout/Ring glow", "Crashout/Stunt flame", "Crashout/Harbor Ripples", "Crashout/Goal net" })
                 foreach (var error in UnityEditor.ShaderUtil.GetShaderMessages(Shader.Find(name)))
                     if (error.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error) throw new Exception(name + ": " + error.message);
             if (errors.Count != 0) throw new Exception(string.Join("; ", errors));
@@ -125,16 +144,21 @@ public static class CheckVisualPolish
         finally { Application.logMessageReceived -= listener; SceneManager.LoadScene("MainMenu"); }
     }
 
-    static void Render(Camera camera, string path)
+    static void Render(Camera camera, string path, bool hdr = true)
     {
-        var rt = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.DefaultHDR);
+        var rt = RenderTexture.GetTemporary(1280, 720, 24, hdr ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.ARGB32);
+        var view = RenderTexture.GetTemporary(1280, 720, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var previous = camera.targetTexture; var active = RenderTexture.active;
         var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         try
         {
-            camera.targetTexture = rt; camera.Render(); camera.Render(); RenderTexture.active = rt;
+            camera.targetTexture = rt; camera.Render(); camera.Render();
+            bool write = GL.sRGBWrite;
+            try { GL.sRGBWrite = true; Graphics.Blit(rt, view); }
+            finally { GL.sRGBWrite = write; }
+            RenderTexture.active = view;
             image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); image.Apply(); File.WriteAllBytes(path, image.EncodeToPNG());
         }
-        finally { camera.targetTexture = previous; RenderTexture.active = active; RenderTexture.ReleaseTemporary(rt); UnityEngine.Object.Destroy(image); }
+        finally { camera.targetTexture = previous; RenderTexture.active = active; RenderTexture.ReleaseTemporary(rt); RenderTexture.ReleaseTemporary(view); UnityEngine.Object.Destroy(image); }
     }
 }
