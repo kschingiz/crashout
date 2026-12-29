@@ -42,6 +42,19 @@ public static class CheckFreeFallRounds
         var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
         Check(course.Obstacles.Count == 27 && Enum.GetValues(typeof(FreeFallObstacle.Type)).Cast<FreeFallObstacle.Type>().All(k => course.Obstacles.Count(o => o.Kind == k) == 9), "Fresh course is missing rings, dartboards or crates");
     }
+    static void Aligned(FreeFallCourse course, float playerHeight)
+    {
+        Check(Mathf.Abs(course.LandingDeck.bounds.max.y) < .01f, "Alignment moved the ground upward");
+        foreach (var obstacle in course.Obstacles.Where(o => !o.Scored && o.transform.position.y < playerHeight - 70f))
+            Check(Mathf.Abs(obstacle.transform.position.x - course.TargetPoint.x) <= 12.01f &&
+                Mathf.Abs(obstacle.transform.position.z - course.TargetPoint.z) <= 12.01f,
+                "Future encounter drifted away from the landing bullseye");
+        var last = course.Obstacles.OrderBy(o => o.transform.position.y).First();
+        Check(Vector3.ProjectOnPlane(last.transform.position - course.TargetPoint, Vector3.up).magnitude < .01f,
+            "Last encounter is not centered above the landing bullseye");
+        Check(Vector3.ProjectOnPlane(course.LandingDeck.bounds.center - course.TargetPoint, Vector3.up).magnitude < .01f,
+            "Bullseye is no longer centered on its landing deck");
+    }
     static async Task<StuntManager> Next(StuntManager game)
     {
         int id = game.GetInstanceID();
@@ -78,6 +91,7 @@ public static class CheckFreeFallRounds
                 Call(ring, "CheckPassage", ring.transform.position - ring.transform.forward, ring.transform.position + ring.transform.forward);
             Vector3 onRoute = Chest(game).position;
             Call(course, "Step", game, onRoute, onRoute, Bodies(game), true);
+            Aligned(course, onRoute.y);
             Check(course.LaunchRings.All(r => r.Scored) && !course.LandingRecovered && Mathf.Abs(course.LandingDeck.bounds.max.y) < .01f,
                 "Touching a ring and then clearing the launch rings shortened the fall");
             typeof(FreeFallCourse).GetProperty("DescentTime", F).SetValue(course, 4f);
@@ -102,6 +116,7 @@ public static class CheckFreeFallRounds
                 "Impact lifted the landing above altitude zero");
             Check(Mathf.Abs(course.TargetPoint.x - point.x) < .01f && Mathf.Abs(course.TargetPoint.z - point.z) < .01f, "Route did not recenter horizontally");
             Check(course.Obstacles.Min(o => o.transform.position.y) < 241f && course.Obstacles.Max(o => o.transform.position.y) > 2129f, "Impact shortened the encounter column");
+            Aligned(course, point.y);
             Check(heights.SequenceEqual(course.Obstacles.Select(o => o.transform.position.y)) && course.BonusScore == bonusBefore,
                 "Realignment moved encounter heights or awarded a phantom ring pass");
             Check(Altitude(game) > 2200f && Mathf.Abs(Altitude(game) - altitude) < .01f && Chest(game).position == point, "Moving the platform changed altitude or teleported the character");
@@ -116,14 +131,16 @@ public static class CheckFreeFallRounds
             var seen = new HashSet<FreeFallObstacle.Type>();
             for (int i = 0; i < 700; i++)
             {
+                TestAccess.Set(game, "stick", new Vector2(Mathf.Sin(i * .01f), 0f));
                 TestAccess.Run(game, "FixedUpdate"); Physics.Simulate(Time.fixedDeltaTime);
+                if (course.Descending) Aligned(course, Chest(game).position.y);
                 foreach (var obstacle in course.Obstacles.Where(o => o.gameObject.activeSelf)) seen.Add(obstacle.Kind);
                 Check(!course.LandingRecovered && course.LandingDeck.bounds.max.y < 1f, "Perfect second-round flight shortened the course");
                 if (i % 50 == 0) await Task.Delay(1);
             }
             Check(seen.Count == 3, "Clean second round did not reveal rings, dartboards and crates");
             game = await Next(game); Fresh(game, 3); Launch(game);
-            return "PASS: ground stays at altitude zero, recovery only shifts horizontally and retains the full encounter column; recovered round 1 resets into a clean full round 2 with all three encounter types; round 3 is fresh too";
+            return "PASS: all upcoming encounters stay within the shared 12m corridor and the last target is directly over the landing bullseye, including while steering/recovering; ground stays at altitude zero; recovered round 1 resets into a clean full round 2 with all three encounter types; round 3 is fresh too";
         }
         finally { Physics.simulationMode = mode; UnityEngine.Random.state = random; carry.SetValue(null, savedCarry); SceneManager.LoadScene("MainMenu"); }
     }

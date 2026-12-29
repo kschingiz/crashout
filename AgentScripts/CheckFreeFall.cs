@@ -10,6 +10,7 @@ using UnityEngine.SceneManagement;
 public static class CheckFreeFall
 {
     static bool driveFromStart, knockbackRun;
+    static float launchCharge = 1f;
     const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, F).Invoke(owner, args);
@@ -49,7 +50,7 @@ public static class CheckFreeFall
         car.position = new Vector3(0f, FreeFallCourse.SpawnHeight + 3.2f, 9f);
         ((Transform)TestAccess.Get(game, "car")).position = car.position;
         Physics.SyncTransforms();
-        TestAccess.Run(game, "Launch", 1f);
+        TestAccess.Run(game, "Launch", launchCharge);
         car.constraints = RigidbodyConstraints.FreezeAll;
     }
     public static async Task<string> Main()
@@ -72,7 +73,8 @@ public static class CheckFreeFall
             Vector3 approach = first.transform.position + new Vector3(40f, 210f, 0f);
             Call(course, "Step", game, approach, approach, Bodies(game), true);
             Check(!course.LandingRecovered && first.gameObject.activeSelf &&
-                Vector3.ProjectOnPlane(first.transform.position - approach, Vector3.up).magnitude <= 28.4f, "Upcoming encounter was revealed outside steering reach");
+                Mathf.Abs(first.transform.position.x - course.TargetPoint.x) <= 12.01f &&
+                Mathf.Abs(first.transform.position.z - course.TargetPoint.z) <= 12.01f, "Upcoming encounter was revealed outside the shared course");
             Vector3 committed = first.transform.position;
             Call(course, "Step", game, approach + Vector3.right * 8f, approach + Vector3.right * 8f, Bodies(game), true);
             Check(first.transform.position == committed, "Visible target chased the player");
@@ -277,6 +279,30 @@ public static class CheckFreeFall
         }
     }
 
+    public static async Task<string> Charges()
+    {
+        int previous = PlayerPrefs.GetInt(VehicleLoadout.DriverKey, -1);
+        var random = UnityEngine.Random.state;
+        try
+        {
+            string result = "";
+            for (int driver = 0; driver < 2; driver++)
+            foreach (float charge in new[] { 0f, .5f, 1f })
+            {
+                launchCharge = charge;
+                PlayerPrefs.SetInt(VehicleLoadout.DriverKey, driver);
+                UnityEngine.Random.InitState(71 + driver * 10 + Mathf.RoundToInt(charge * 2f));
+                result += $"Driver {driver}, charge {charge}: " + await NaturalDrop() + "\n";
+            }
+            return result;
+        }
+        finally
+        {
+            launchCharge = 1f;
+            if (previous < 0) PlayerPrefs.DeleteKey(VehicleLoadout.DriverKey); else PlayerPrefs.SetInt(VehicleLoadout.DriverKey, previous);
+            UnityEngine.Random.state = random;
+        }
+    }
     public static async Task<string> BothDrivers()
     {
         int previous = PlayerPrefs.GetInt(VehicleLoadout.DriverKey, -1);

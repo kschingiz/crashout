@@ -15,10 +15,10 @@ public sealed class FreeFallCourse : MonoBehaviour
     Action<string, int> awarded;
     public const float RoundSeconds = 60f, FallSpeed = 38f;
     public const float SpawnHeight = RoundSeconds * FallSpeed;
-    public const float ObjectHalfSize = 20f;
+    public const float ObjectHalfSize = 12f;
     public const int Layers = 18;
     float totalMass;
-    bool landingRecovered;
+    bool landingRecovered, courseAligned;
     float recoveryUntil = -1f;
     Vector3 platformStartPosition;
     Quaternion platformStartRotation;
@@ -56,7 +56,7 @@ public sealed class FreeFallCourse : MonoBehaviour
             Destroy(obstacle.gameObject);
         }
         obstacles.Clear(); player.Clear(); totalMass = 0f;
-        Descending = Landed = landingRecovered = false;
+        Descending = Landed = landingRecovered = courseAligned = false;
         recoveryUntil = -1f;
         DescentTime = LandedAt = LandingDistance = NoticeUntil = 0f;
         BonusScore = LandingScore = 0;
@@ -98,11 +98,12 @@ public sealed class FreeFallCourse : MonoBehaviour
             offset += new Vector2((float)random.NextDouble() * 20f - 10f, (float)random.NextDouble() * 20f - 10f);
             offset = new Vector2(Mathf.Clamp(offset.x, -ObjectHalfSize, ObjectHalfSize), Mathf.Clamp(offset.y, -ObjectHalfSize, ObjectHalfSize));
             float height = Mathf.Lerp(SpawnHeight - 150f, 240f, layer / (float)(Layers - 1));
-            Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(offset.x, height, offset.y));
+            Vector2 alignedOffset = offset * Mathf.InverseLerp(240f, 700f, height);
+            Add(rings[layer] ? ringPrefab : dartPrefab, new Vector3(alignedOffset.x, height, alignedOffset.y));
             if (layer % 2 == 0 && layer < Layers - 1)
             {
                 float nextHeight = Mathf.Lerp(SpawnHeight - 150f, 240f, (layer + 1) / (float)(Layers - 1));
-                Add(cratePrefab, new Vector3(offset.x, (height + nextHeight) * .5f, offset.y));
+                Add(cratePrefab, new Vector3(alignedOffset.x, (height + nextHeight) * .5f, alignedOffset.y));
             }
         }
         void Add(GameObject prefab, Vector3 offset)
@@ -161,21 +162,21 @@ public sealed class FreeFallCourse : MonoBehaviour
             game.SetAirSteeringReference(Vector3.forward, 0f);
             Notice = "STEER FOR RINGS & DARTBOARDS"; NoticeUntil = Time.time + 3f;
         }
+        if (Descending && !courseAligned)
+        {
+            Vector3 drift = Vector3.zero;
+            foreach (var body in bodies) drift += Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up) * (body.mass / totalMass);
+            // Center the whole descent on the ejection, allowing for momentum as air steering slows it.
+            AlignCourse(to + drift);
+            courseAligned = true;
+        }
         if (Descending && !Landed) DescentTime += Time.fixedDeltaTime;
         if (Descending && airborne) RecoverCourse(to);
         foreach (var obstacle in obstacles)
         {
             float below = to.y - obstacle.transform.position.y;
             bool visible = Descending && below < 220f && below > -28f && obstacle.transform.position.y > target.position.y + 60f;
-            if (visible && !obstacle.Revealed)
-            {
-                // Commit each encounter before it appears, leaving time to steer without chasing the player.
-                Vector2 offset = obstacle.CourseOffset;
-                if (Vector3.ProjectOnPlane(obstacle.transform.position - to, Vector3.up).magnitude > 30f)
-                    obstacle.transform.position = new Vector3(to.x + offset.x,
-                        obstacle.transform.position.y, to.z + offset.y);
-                obstacle.Revealed = true;
-            }
+            if (visible) obstacle.Revealed = true;
             if (obstacle.gameObject.activeSelf != visible) obstacle.gameObject.SetActive(visible);
             if (visible && airborne) obstacle.CheckPassage(from, to);
         }
@@ -210,6 +211,12 @@ public sealed class FreeFallCourse : MonoBehaviour
         // Recenter the route horizontally; ground and every encounter keep their altitude.
         landingRecovered = true;
         recoveryUntil = -1f;
+        AlignCourse(position);
+        Notice = "COURSE REALIGNED"; NoticeUntil = Time.time + 3f;
+    }
+
+    void AlignCourse(Vector3 position)
+    {
         landingPlatform.position = new Vector3(landingPlatform.position.x + position.x - target.position.x,
             platformStartPosition.y, landingPlatform.position.z + position.z - target.position.z);
         foreach (var obstacle in obstacles)
@@ -218,7 +225,6 @@ public sealed class FreeFallCourse : MonoBehaviour
             obstacle.transform.position = new Vector3(target.position.x + obstacle.CourseOffset.x,
                 obstacle.transform.position.y, target.position.z + obstacle.CourseOffset.y);
         }
-        Notice = "COURSE REALIGNED"; NoticeUntil = Time.time + 3f;
         Physics.SyncTransforms();
     }
 
