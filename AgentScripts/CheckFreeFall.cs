@@ -61,6 +61,8 @@ public static class CheckFreeFall
             Check(((Transform)TestAccess.Get(game, "car")).gameObject.activeSelf && TestAccess.Get(game, "phase").ToString() == "Countdown", "Demo did not start with the car countdown");
             Check(((BoxCollider)TestAccess.Get(game, "runwayFloor")).bounds.max.y >= 2280f, "Launch platform is too low for a minute of falling");
             Check(course.LaunchRings.Count == 7 && course.LandingDeck.bounds.max.y < 1f, "Intro rings/ground landing deck are missing");
+            var countdownHud = Call(game, "CaptureHud", true);
+            Check((float)countdownHud.GetType().GetField("Altitude").GetValue(countdownHud) > 2200f, "Pre-ejection altitude is missing or measured from the runway");
             EdgeLaunch(game);
             Check(course.Obstacles.Count == 18 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Ring) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Dartboard) == 9, "Descent does not have nine rings and nine dartboards");
             Check(course.Obstacles.All(o => Mathf.Abs(o.transform.position.x - course.TargetPoint.x) <= 20.01f && Mathf.Abs(o.transform.position.z - course.TargetPoint.z) <= 20.01f), "Targets are outside steerable offsets");
@@ -112,6 +114,8 @@ public static class CheckFreeFall
             var bodies = Bodies(game);
             var chest = Chest(game);
             var damage = TestAccess.Get(game, "boneDamage");
+            var initialHud = Call(game, "CaptureHud", true);
+            Check((float)initialHud.GetType().GetField("Altitude").GetValue(initialHud) > 2200f, "Altitude starts relative to the sky runway instead of the landing deck");
             int landedSteps = 0;
             float elapsed = 0f, peak = 0f, fastest = 0f;
             bool seenDescent = false, knocked = false;
@@ -155,6 +159,10 @@ public static class CheckFreeFall
                 Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
                 TestAccess.Run(game, "Follow", false);
                 if (!wasDescending && course.Descending) Check(Vector3.Distance(previousEye, camera.transform.position) < 4f, "Apex camera transition snapped");
+                var hud = Call(game, "CaptureHud", true);
+                float altitude = (float)hud.GetType().GetField("Altitude").GetValue(hud);
+                float expectedAltitude = course.Landed ? 0f : Mathf.Max(0f, chest.position.y - course.LandingDeck.bounds.max.y);
+                Check(Mathf.Abs(altitude - expectedAltitude) < .01f, "Altitude does not track the active landing deck: " + altitude);
                 elapsed += Time.fixedDeltaTime;
                 peak = Mathf.Max(peak, chest.position.y);
                 float vertical = bodies.Sum(b => b.linearVelocity.y * b.mass) / bodies.Sum(b => b.mass);
@@ -190,6 +198,31 @@ public static class CheckFreeFall
             SceneManager.LoadScene("MainMenu");
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+    }
+    public static async Task<string> HudPreview()
+    {
+        float scale = Time.timeScale;
+        try
+        {
+            var game = await Load();
+            Time.timeScale = 0f;
+            EdgeLaunch(game);
+            var course = UnityEngine.Object.FindAnyObjectByType<FreeFallCourse>();
+            foreach (var body in Bodies(game)) body.position += Vector3.down * 1200f;
+            Physics.SyncTransforms();
+            Call(TestAccess.Get(game, "driver"), "ApplyPhysicsPose");
+            typeof(FreeFallCourse).GetProperty("Descending", F).SetValue(course, true);
+            typeof(FreeFallCourse).GetField("landingRecovered", F).SetValue(course, true);
+            typeof(FreeFallCourse).GetProperty("Notice", F).SetValue(course, "LINE UP WITH THE BULLSEYE");
+            typeof(FreeFallCourse).GetProperty("NoticeUntil", F).SetValue(course, Time.time + 30f);
+            game.enabled = true;
+            TestAccess.Run(game, "Follow", true);
+            await Task.Delay(150);
+            ScreenCapture.CaptureScreenshot("/tmp/crashout-freefall-hud.png");
+            await Task.Delay(150);
+            return "Captured objective frame and true altitude during descent";
+        }
+        finally { Time.timeScale = scale; SceneManager.LoadScene("MainMenu"); }
     }
     public static async Task<string> Recovery()
     {

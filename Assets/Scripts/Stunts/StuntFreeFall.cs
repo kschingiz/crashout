@@ -40,9 +40,10 @@ public sealed class StuntFreeFall : StuntEvent
     internal override void FillHud(ref HudState state)
     {
         if (state.Phase != RoundPhase.Result) state.Score += freeFall.Score;
-        state.FreeFallLanded = freeFall.Landed; state.FreeFallNotice = freeFall.Notice;
+        state.FreeFallNotice = freeFall.Notice;
         state.FreeFallNoticeUntil = freeFall.NoticeUntil;
-        state.FlightTime = freeFall.DescentTime;
+        float height = Game.Driver?.ChestBody != null ? Game.Driver.ChestBody.position.y : Game.Car.position.y;
+        state.Altitude = freeFall.Landed ? 0f : Mathf.Max(0f, height - freeFall.LandingDeck.bounds.max.y);
     }
     internal override ResultView BuildResult(float total, float best, bool lastRound) =>
         new("FREE FALL", $"+{freeFall.Score} POINTS", $"Bonuses {freeFall.BonusScore}   Landing {freeFall.LandingScore}", $"Total score {total:0}");

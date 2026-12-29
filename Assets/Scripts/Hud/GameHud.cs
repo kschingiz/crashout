@@ -410,18 +410,16 @@ public sealed class GameHud : MonoBehaviour
         if (s.Kind == StuntKind.FreeFall)
         {
             DrawPrompt(new Rect(center.x - 75f, top, 150f, 30f), $"FREE FALL · {s.Round}/{s.Rounds}");
-            if (Time.time < s.FreeFallNoticeUntil) DrawPrompt(new Rect(center.x - 100f, top + 36f, 200f, 30f), s.FreeFallNotice);
-            if (s.Phase == RoundPhase.Flying && !s.FreeFallLanded && !s.Splash)
+            if (Time.time < s.FreeFallNoticeUntil && !string.IsNullOrEmpty(s.FreeFallNotice))
             {
-                int seconds = Mathf.FloorToInt(s.FlightTime);
-                DrawPrompt(new Rect(rightEdge - 100f, bottom - 35f, 100f, 35f), $"FALL {seconds / 60}:{seconds % 60:00}");
+                float width = Mathf.Min(rightEdge - leftEdge, message.CalcSize(new GUIContent(s.FreeFallNotice)).x + 32f);
+                DrawPrompt(new Rect(center.x - width * .5f, top + 36f, width, 30f), s.FreeFallNotice);
             }
         }
         if (s.CanAirSteer)
         {
             Vector2 origin = s.DriveFinger != -1 ? s.StickOrigin : HudLayout.AirPad;
             DrawDrivePad(origin, s.Stick, HudLayout.StickTravel);
-            DrawPrompt(new Rect(origin.x - 78f, origin.y + 58f, 156f, 22f), mobile ? "AIR STEER" : "WASD / ARROWS TO STEER");
         }
         if (s.Splash && s.Phase == RoundPhase.Flying)
             DrawPrompt(new Rect(center.x - 118f, top, 236f, 30f), "SPLASH! SWIM BREAK");

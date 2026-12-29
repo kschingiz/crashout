@@ -15,9 +15,9 @@ internal struct HudState
 {
     public StuntKind Kind;
     public RoundPhase Phase;
-    public bool Playing, MenuOpen, Ejected, Splash, CanDrive, CanAim, CanAirSteer, MatchFinished, FreeFallLanded;
+    public bool Playing, MenuOpen, Ejected, Splash, CanDrive, CanAim, CanAirSteer, MatchFinished;
     public int Round, Rounds, RoundHits, PinCount, DartTilesHit, FootballPoints, RingHits, RingCount, TargetBonus, DartPoints;
-    public float Score, Force, BestJump, JumpMetres, AirSpeed, CarKmh, Altitude, BonusUntil, GoAt, ShowResultAt, FlightTime, FreeFallNoticeUntil;
+    public float Score, Force, BestJump, JumpMetres, AirSpeed, CarKmh, Altitude, BonusUntil, GoAt, ShowResultAt, FreeFallNoticeUntil;
     public int DriveFinger;
     public Vector2 Stick, StickOrigin;
     public string Records, RecordNotice, FootballResult, FreeFallNotice;
