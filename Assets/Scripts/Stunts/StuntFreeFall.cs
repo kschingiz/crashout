@@ -23,6 +23,7 @@ public sealed class StuntFreeFall : StuntEvent
         RenderSettings.fogStartDistance = 600f;
         RenderSettings.fogEndDistance = 4000f;
     }
+    internal override void StartRound() => freeFall.ResetRound();
     internal override Vector3 LaunchVelocity(Vector3 origin, float force) => CalculateLaunch(force, Game.Car.forward);
     public static Vector3 CalculateLaunch(float force, Vector3 forward) => StuntRingOfFire.CalculateLaunch(force, forward);
     protected override void Launched(Vector3 origin) => freeFall.Prepare(Game, Game.Driver.Bodies, Game.Driver.IgnoreCollisionWith,
@@ -43,7 +44,7 @@ public sealed class StuntFreeFall : StuntEvent
         state.FreeFallNotice = freeFall.Notice;
         state.FreeFallNoticeUntil = freeFall.NoticeUntil;
         float height = Game.Driver?.ChestBody != null ? Game.Driver.ChestBody.position.y : Game.Car.position.y;
-        state.Altitude = freeFall.Landed ? 0f : Mathf.Max(0f, height - freeFall.LandingDeck.bounds.max.y);
+        state.Altitude = Mathf.Max(0f, height - freeFall.GroundLevel);
     }
     internal override ResultView BuildResult(float total, float best, bool lastRound) =>
         new("FREE FALL", $"+{freeFall.Score} POINTS", $"Bonuses {freeFall.BonusScore}   Landing {freeFall.LandingScore}", $"Total score {total:0}");

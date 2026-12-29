@@ -17,6 +17,12 @@ public sealed class FreeFallObstacle : MonoBehaviour
         if (kind == Type.Crate)
             foreach (var piece in pieces) piece.GetComponent<Renderer>().enabled = false;
     }
+    internal void ResetRound()
+    {
+        StopAllCoroutines();
+        Scored = Revealed = releasing = false;
+        Course = null;
+    }
     internal bool TryScore()
     {
         if (Scored) return false;
@@ -36,6 +42,7 @@ public sealed class FreeFallObstacle : MonoBehaviour
     void OnCollisionEnter(Collision collision)
     {
         if (!Course || !Course.IsPlayer(collision.rigidbody)) return;
+        Course.ObstacleImpact();
         if (kind == Type.Crate && !Scored)
         {
             Course.Award(this, "CRATE", 100);

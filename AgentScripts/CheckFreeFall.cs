@@ -119,7 +119,7 @@ public static class CheckFreeFall
             int landedSteps = 0;
             float elapsed = 0f, peak = 0f, fastest = 0f;
             bool seenDescent = false, knocked = false;
-            float knockedAt = 0f;
+            float knockedAt = 0f, recoveryLandingAfter = -1f;
             Vector3 initialTarget = course.TargetPoint;
             var deckOffset = course.LandingDeck.transform.position - initialTarget;
             var landing = course.LandingDeck.transform.parent;
@@ -137,6 +137,7 @@ public static class CheckFreeFall
                     }
                     Physics.SyncTransforms();
                     Call(course, "StabilizeImpact");
+                    Call(course, "ObstacleImpact");
                     var mean = bodies.Aggregate(Vector3.zero, (sum, b) => sum + b.linearVelocity * (b.mass / bodies.Sum(p => p.mass)));
                     Check(mean.y <= 6.01f, "Ring impact relaunched the descending player upward");
                     Check(Vector3.ProjectOnPlane(mean, Vector3.up).magnitude <= 18.01f, "Ring impact still launches the player sideways");
@@ -161,8 +162,8 @@ public static class CheckFreeFall
                 if (!wasDescending && course.Descending) Check(Vector3.Distance(previousEye, camera.transform.position) < 4f, "Apex camera transition snapped");
                 var hud = Call(game, "CaptureHud", true);
                 float altitude = (float)hud.GetType().GetField("Altitude").GetValue(hud);
-                float expectedAltitude = course.Landed ? 0f : Mathf.Max(0f, chest.position.y - course.LandingDeck.bounds.max.y);
-                Check(Mathf.Abs(altitude - expectedAltitude) < .01f, "Altitude does not track the active landing deck: " + altitude);
+                float expectedAltitude = Mathf.Max(0f, chest.position.y - course.GroundLevel);
+                Check(Mathf.Abs(altitude - expectedAltitude) < .01f, "Altitude does not track ground-relative height: " + altitude);
                 elapsed += Time.fixedDeltaTime;
                 peak = Mathf.Max(peak, chest.position.y);
                 float vertical = bodies.Sum(b => b.linearVelocity.y * b.mass) / bodies.Sum(b => b.mass);
@@ -173,6 +174,7 @@ public static class CheckFreeFall
                     Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-apex.png");
                 }
                 if (step == 1200) Capture((Camera)TestAccess.Get(game, "cam"), "/tmp/crashout-freefall-descent.png");
+                if (course.Landed && knocked && recoveryLandingAfter < 0f) recoveryLandingAfter = elapsed - knockedAt;
                 if (course.Landed && ++landedSteps > 100)
                     typeof(FreeFallCourse).GetProperty("LandedAt", F).SetValue(course, Time.fixedTime - 2f);
                 if (step % 15 == 0) await Task.Delay(1);
@@ -181,7 +183,7 @@ public static class CheckFreeFall
             if (knockbackRun)
             {
                 Check(knocked && course.LandingRecovered && course.TargetPoint.y > 1000f, "Off-course fall did not raise the platform");
-                Check(elapsed - knockedAt < 16f, "Recovery left a long empty fall: " + (elapsed - knockedAt));
+                Check(recoveryLandingAfter >= 0f && recoveryLandingAfter < 16f, "Recovery left a long empty fall before landing: " + recoveryLandingAfter);
                 Check(Vector3.Distance(course.LandingDeck.transform.position - course.TargetPoint, deckOffset) < .01f &&
                     Vector3.Distance(boundary.position - course.LandingDeck.transform.position, boundaryOffset) < .01f, "Bullseye/deck/barriers separated during recovery");
             }

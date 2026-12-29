@@ -19,6 +19,10 @@ public sealed class FreeFallCourse : MonoBehaviour
     public const int Layers = 18;
     float totalMass;
     bool landingRecovered;
+    float recoveryUntil = -1f;
+    Vector3 platformStartPosition;
+    Quaternion platformStartRotation;
+    public float GroundLevel { get; private set; }
     public bool LandingRecovered => landingRecovered;
     public Vector3 SpawnPoint => new Vector3(0f, SpawnHeight + .8f, -132f);
     public BoxCollider LandingDeck => landingDeck;
@@ -35,6 +39,33 @@ public sealed class FreeFallCourse : MonoBehaviour
     public string Notice { get; private set; }
     public float NoticeUntil { get; private set; }
     public IReadOnlyList<FreeFallObstacle> Obstacles => obstacles;
+
+    void Awake()
+    {
+        platformStartPosition = landingPlatform.position;
+        platformStartRotation = landingPlatform.rotation;
+        GroundLevel = landingDeck.bounds.max.y;
+    }
+
+    internal void ResetRound()
+    {
+        landingPlatform.SetPositionAndRotation(platformStartPosition, platformStartRotation);
+        foreach (var obstacle in obstacles)
+        {
+            obstacle.gameObject.SetActive(false);
+            Destroy(obstacle.gameObject);
+        }
+        obstacles.Clear(); player.Clear(); totalMass = 0f;
+        Descending = Landed = landingRecovered = false;
+        recoveryUntil = -1f;
+        DescentTime = LandedAt = LandingDistance = NoticeUntil = 0f;
+        BonusScore = LandingScore = 0;
+        Notice = null; ignore = null; awarded = null;
+        foreach (var ring in launchRings) ring.ResetRound();
+        Physics.SyncTransforms();
+    }
+
+    internal void ObstacleImpact() => recoveryUntil = DescentTime + 2f;
 
     internal void Prepare(StuntManager game, IReadOnlyList<Rigidbody> bodies, Action<Collider> ignoreCollision, Action<string, int> onAward)
     {
@@ -114,6 +145,7 @@ public sealed class FreeFallCourse : MonoBehaviour
     {
         var obstacle = tile.GetComponentInParent<FreeFallObstacle>();
         if (!obstacle || obstacle.Scored) return false;
+        ObstacleImpact();
         Award(obstacle, points >= 500 ? "BULLSEYE" : "DART HIT", points);
         obstacle.BreakApart();
         return true;
@@ -168,6 +200,7 @@ public sealed class FreeFallCourse : MonoBehaviour
 
     void RecoverCourse(Vector3 position)
     {
+        if (DescentTime > recoveryUntil) return;
         if (landingRecovered || position.y - target.position.y < 450f) return;
         FreeFallObstacle next = null;
         foreach (var obstacle in obstacles)
