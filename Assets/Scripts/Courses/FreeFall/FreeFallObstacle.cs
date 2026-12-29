@@ -9,6 +9,8 @@ public sealed class FreeFallObstacle : MonoBehaviour
     public Type Kind => kind;
     public FreeFallCourse Course { get; set; }
     public bool Scored { get; private set; }
+    internal Vector2 CourseOffset { get; set; }
+    internal bool Revealed { get; set; }
     bool releasing;
     internal bool TryScore()
     {
@@ -42,7 +44,7 @@ public sealed class FreeFallObstacle : MonoBehaviour
     }
     IEnumerator ReleaseAfterImpact()
     {
-        yield return new WaitForSeconds(.3f);
+        yield return new WaitForSeconds(.08f);
         // Preserve the impact and fracture feedback, then let the fall continue instead of hanging on a rim.
         Course.Release(this);
     }

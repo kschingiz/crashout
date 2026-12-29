@@ -30,7 +30,6 @@ public sealed partial class MainMenu : MonoBehaviour
 
     void Start()
     {
-        if (SelectedStunt == StuntKind.FreeFall) SelectedStunt = StuntKind.Football;
         loadout = VehicleLoadout.Load();
         driver = PlayerPrefs.GetInt(VehicleLoadout.DriverKey, -1);
         car = PlayerPrefs.GetInt(VehicleLoadout.CarKey, -1);
@@ -189,8 +188,6 @@ public sealed partial class MainMenu : MonoBehaviour
             Click(musicCredit, () => Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"));
             Label("GEARHEAD · KEVIN MACLEOD (INCOMPETECH.COM) · CC BY 4.0 · LOOP EDIT", 1530, 1058, 690, 36, 23);
             DrawStuntCards();
-            if (Application.CanStreamedLevelBeLoaded("FreeFall"))
-                OnlineButton("FREE FALL DEMO", 1640, 1000, 430, () => SceneManager.LoadScene("FreeFall"));
             ActionButton("START", () => SceneManager.LoadScene(SelectedStunt.ToString()));
         }
         if (page != Page.Stunt && (!setup || page == Page.Car))

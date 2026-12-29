@@ -41,6 +41,8 @@ public static class RoadBlockAuthoring
         var transforms = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
         var previous = scene.GetRootGameObjects().FirstOrDefault(g => g.name == RootName);
         if (previous) UnityEngine.Object.DestroyImmediate(previous);
+        foreach (var row in transforms.Where(t => t && t.name.EndsWith("landing-deck boundary")))
+            UnityEngine.Object.DestroyImmediate(row.gameObject);
         foreach (var t in transforms.Where(t => t && (t.name is "Left Arena Barrier" or "Right Arena Barrier" or "Start Arena Barrier")))
             UnityEngine.Object.DestroyImmediate(t.gameObject);
         var backstop = transforms.FirstOrDefault(t => t && t.name == "Backstop Arena Barrier");
@@ -98,7 +100,8 @@ public static class RoadBlockAuthoring
         void Row(string name, Vector2 from, Vector2 to, Collider deckSurface = null)
         {
             var row = new GameObject(name).transform;
-            row.SetParent(root.transform, false);
+            var landingPlatform = transforms.FirstOrDefault(t => t && t.name == "Free Fall landing platform");
+            row.SetParent(deckSurface && landingPlatform ? landingPlatform : root.transform, false);
             float distance = Vector2.Distance(from, to);
             int count = Mathf.CeilToInt(distance / BlockLength);
             float length = distance / count;
@@ -120,7 +123,7 @@ public static class RoadBlockAuthoring
                 block.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0f, yaw, 0f);
                 block.transform.position = point + normal * (BlockHeight * .5f) - block.transform.rotation * Vector3.Scale(native.center, block.transform.localScale);
                 foreach (var part in block.GetComponentsInChildren<Transform>(true))
-                    GameObjectUtility.SetStaticEditorFlags(part.gameObject, StaticEditorFlags.BatchingStatic);
+                    GameObjectUtility.SetStaticEditorFlags(part.gameObject, deckSurface && landingPlatform ? 0 : StaticEditorFlags.BatchingStatic);
             }
         }
         float edge = ApproachHalfWidth + BlockThickness * .5f;
@@ -147,6 +150,18 @@ public static class RoadBlockAuthoring
             Row("Right landing-deck boundary", new(right, back), new(right, front), landingDeck);
             Row("Rear landing-deck boundary", new(left, back), new(right, back), landingDeck);
             Row("Front landing-deck boundary", new(left, front), new(right, front), landingDeck);
+        }
+        if (game.Event.Kind == StuntKind.FreeFall)
+        {
+            var course = game.GetComponent<StuntFreeFall>();
+            var eventState = new SerializedObject(course);
+            var settings = new SerializedObject(eventState.FindProperty("freeFall").objectReferenceValue);
+            var launch = transforms.First(t => t && t.name == "Sky launch platform");
+            var surfacesToIgnore = launch.GetComponentsInChildren<Collider>().Concat(root.GetComponentsInChildren<Collider>()
+                .Where(shape => shape.bounds.center.y > FreeFallCourse.SpawnHeight - 10f)).ToArray();
+            var ignored = settings.FindProperty("launchSurfaces"); ignored.arraySize = surfacesToIgnore.Length;
+            for (int i = 0; i < surfacesToIgnore.Length; i++) ignored.GetArrayElementAtIndex(i).objectReferenceValue = surfacesToIgnore[i];
+            settings.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 

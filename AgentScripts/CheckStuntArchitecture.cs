@@ -9,8 +9,8 @@ public static class CheckStuntArchitecture
     {
         void Check(bool value, string message) { if (!value) throw new Exception(message); }
         void Close(Vector3 actual, Vector3 expected, string name) => Check(Vector3.Distance(actual, expected) < .001f, name + ": " + actual);
-        string[] menu = { "Football", "HighJump", "LongJump", "Bowling", "Darts", "RingOfFire" };
-        string[] builds = { "MainMenu", "Bowling", "HighJump", "LongJump", "RingOfFire", "Darts", "Football" };
+        string[] menu = { "Football", "HighJump", "LongJump", "Bowling", "Darts", "RingOfFire", "FreeFall" };
+        string[] builds = { "MainMenu", "Bowling", "HighJump", "LongJump", "RingOfFire", "Darts", "Football", "FreeFall" };
         Check(StuntCatalog.MenuOrder.Select(k => k.ToString()).SequenceEqual(menu), "Catalog changed menu order");
         Check(StuntCatalog.ReleaseScenes.Select(System.IO.Path.GetFileNameWithoutExtension).SequenceEqual(builds), "Catalog changed release build indices");
         foreach (StuntKind kind in Enum.GetValues(typeof(StuntKind)))
@@ -18,7 +18,8 @@ public static class CheckStuntArchitecture
             var entry = StuntCatalog.Get(kind);
             Check(entry.Kind == kind && entry.SceneName == kind.ToString(), "Catalog/save identity mismatch");
             Check(entry.HasMeasurement == (kind == StuntKind.HighJump || kind == StuntKind.LongJump), "Measurement policy changed");
-            Check(entry.Released == (kind != StuntKind.FreeFall), "Prototype entered release builds");
+            Check(entry.Released, "A menu stunt is excluded from release builds");
+            Check(entry.HasLeaderboard == (kind != StuntKind.FreeFall), "Online eligibility changed");
         }
         Vector3 origin = new(0, 2, 0), velocity = new(4, 2, 30), target = new(0, 10, 200);
         Vector3 Launch(StuntKind kind, float charge, Vector3 speed) => kind switch

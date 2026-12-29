@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 public static class CheckFreeFall
 {
-    static bool driveFromStart;
+    static bool driveFromStart, knockbackRun;
     const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, F).Invoke(owner, args);
@@ -65,6 +65,15 @@ public static class CheckFreeFall
             Check(course.Obstacles.Count == 18 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Ring) == 9 && course.Obstacles.Count(o => o.Kind == FreeFallObstacle.Type.Dartboard) == 9, "Descent does not have nine rings and nine dartboards");
             Check(course.Obstacles.All(o => Mathf.Abs(o.transform.position.x - course.TargetPoint.x) <= 20.01f && Mathf.Abs(o.transform.position.z - course.TargetPoint.z) <= 20.01f), "Targets are outside steerable offsets");
             Check(course.Obstacles.Min(o => o.transform.position.y) >= 239f && course.Obstacles.Max(o => o.transform.position.y) < FreeFallCourse.SpawnHeight - 100f, "No clear final approach or transition space");
+            var first = course.Obstacles[0];
+            typeof(FreeFallCourse).GetProperty("Descending", F).SetValue(course, true);
+            Vector3 approach = first.transform.position + new Vector3(40f, 210f, 0f);
+            Call(course, "Step", game, approach, approach, Bodies(game), true);
+            Check(!course.LandingRecovered && first.gameObject.activeSelf &&
+                Vector3.ProjectOnPlane(first.transform.position - approach, Vector3.up).magnitude <= 28.4f, "Upcoming encounter was revealed outside steering reach");
+            Vector3 committed = first.transform.position;
+            Call(course, "Step", game, approach + Vector3.right * 8f, approach + Vector3.right * 8f, Bodies(game), true);
+            Check(first.transform.position == committed, "Visible target chased the player");
             foreach (var obstacle in course.LaunchRings.Concat(course.Obstacles.Where(o => o.Kind == FreeFallObstacle.Type.Ring)))
             {
                 var normal = obstacle.transform.forward;
@@ -105,13 +114,33 @@ public static class CheckFreeFall
             var damage = TestAccess.Get(game, "boneDamage");
             int landedSteps = 0;
             float elapsed = 0f, peak = 0f, fastest = 0f;
-            bool seenDescent = false;
+            bool seenDescent = false, knocked = false;
+            float knockedAt = 0f;
+            Vector3 initialTarget = course.TargetPoint;
+            var deckOffset = course.LandingDeck.transform.position - initialTarget;
+            var landing = course.LandingDeck.transform.parent;
+            var boundary = landing.Find("Left landing-deck boundary");
+            var boundaryOffset = boundary.position - course.LandingDeck.transform.position;
             for (int step = 0; step < 7500 && TestAccess.Get(game, "phase").ToString() == "Flying"; step++)
             {
+                if (knockbackRun && !knocked && course.DescentTime > 8f)
+                {
+                    knocked = true; knockedAt = elapsed;
+                    foreach (var body in bodies)
+                    {
+                        body.position += new Vector3(150f, 0f, 100f);
+                        body.linearVelocity = new Vector3(60f, 50f, 40f);
+                    }
+                    Physics.SyncTransforms();
+                    Call(course, "StabilizeImpact");
+                    var mean = bodies.Aggregate(Vector3.zero, (sum, b) => sum + b.linearVelocity * (b.mass / bodies.Sum(p => p.mass)));
+                    Check(mean.y <= 6.01f, "Ring impact relaunched the descending player upward");
+                    Check(Vector3.ProjectOnPlane(mean, Vector3.up).magnitude <= 18.01f, "Ring impact still launches the player sideways");
+                }
                 Vector2 input = Vector2.zero;
                 if (course.Descending && !course.Landed)
                 {
-                    var next = course.Obstacles.FirstOrDefault(o => !o.Scored && o.transform.position.y < chest.position.y - 1f);
+                    var next = course.Obstacles.FirstOrDefault(o => !o.Scored && o.transform.position.y > course.TargetPoint.y + 60f && o.transform.position.y < chest.position.y - 1f);
                     var target = next ? next.transform.position : course.TargetPoint;
                     var delta = target - chest.position;
                     input = Vector2.ClampMagnitude(new Vector2(delta.x / 9f, delta.z / 8f) * 1.2f, 1f);
@@ -141,7 +170,14 @@ public static class CheckFreeFall
                 if (step % 15 == 0) await Task.Delay(1);
             }
             Check(seenDescent && course.Landed, "Full descent never reached the landing deck");
-            Check(course.DescentTime >= 60f, "Demo landed before one minute of falling: " + course.DescentTime);
+            if (knockbackRun)
+            {
+                Check(knocked && course.LandingRecovered && course.TargetPoint.y > 1000f, "Off-course fall did not raise the platform");
+                Check(elapsed - knockedAt < 16f, "Recovery left a long empty fall: " + (elapsed - knockedAt));
+                Check(Vector3.Distance(course.LandingDeck.transform.position - course.TargetPoint, deckOffset) < .01f &&
+                    Vector3.Distance(boundary.position - course.LandingDeck.transform.position, boundaryOffset) < .01f, "Bullseye/deck/barriers separated during recovery");
+            }
+            else Check(!course.LandingRecovered && course.DescentTime >= 60f, "Normal route was shortened: " + course.DescentTime);
             Check(TestAccess.Get(game, "phase").ToString() == "Result", "Landing did not reach results");
             Check(fastest < FreeFallCourse.FallSpeed + 3f, "Fall speed cap failed: " + fastest);
             Check(course.BonusScore > 0 && course.LandingScore > 0, "Full run did not score obstacles and landing");
@@ -154,6 +190,12 @@ public static class CheckFreeFall
             SceneManager.LoadScene("MainMenu");
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+    }
+    public static async Task<string> Recovery()
+    {
+        knockbackRun = true;
+        try { return await NaturalDrop(); }
+        finally { knockbackRun = false; }
     }
     public static async Task<string> Driving()
     {
@@ -170,10 +212,21 @@ public static class CheckFreeFall
             var load = SceneManager.LoadSceneAsync("MainMenu");
             while (!load.isDone) await Task.Delay(20);
             await Task.Delay(120);
-            var button = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Single(b => b.name == "FREE FALL DEMO");
-            button.onClick.Invoke(); await Task.Delay(120);
-            Check(UnityEngine.Object.FindAnyObjectByType<StuntFreeFall>() && SceneManager.GetActiveScene().name == "FreeFall", "Demo button did not open Free Fall");
-            return "PASS: main-menu Free Fall Demo button opens the rebuilt map with the saved loadout";
+            Check(!GameObject.Find("FREE FALL DEMO"), "Legacy demo shortcut is still visible");
+            var card = GameObject.Find("Stunt cards").transform.Cast<Transform>().Single(t => t.name == "FREE FALL");
+            Check(card.GetComponentsInChildren<UnityEngine.UI.Image>().Any(i => i.sprite && i.sprite.texture.name == "Event6"), "Free Fall card has no preview");
+            card.GetComponentInChildren<UnityEngine.UI.Button>().onClick.Invoke();
+            Check(MainMenu.SelectedStunt == StuntKind.FreeFall, "Free Fall card did not select the stunt");
+            var scroller = GameObject.Find("Stunt scroller").GetComponent<UnityEngine.UI.ScrollRect>();
+            scroller.horizontalNormalizedPosition = 1f;
+            Canvas.ForceUpdateCanvases();
+            await Task.Delay(100);
+            ScreenCapture.CaptureScreenshot("/tmp/crashout-stunt-menu-freefall.png");
+            await Task.Delay(100);
+            UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Single(b => ((RectTransform)b.transform).sizeDelta == new Vector2(560f, 110f)).onClick.Invoke();
+            await Task.Delay(120);
+            Check(UnityEngine.Object.FindAnyObjectByType<StuntFreeFall>() && SceneManager.GetActiveScene().name == "FreeFall", "Start did not open Free Fall");
+            return "PASS: normal Free Fall card/preview and Start open the rebuilt map with the saved loadout";
         }
         finally
         {

@@ -13,6 +13,7 @@ public sealed class StuntFreeFall : StuntEvent
     internal override Collider LandingSurface => freeFall.LandingDeck;
     internal override float AutoEjectForce => 0f;
     internal override float MaxRagdollSpeed => 75f;
+    internal override System.Action StabilizeImpact => freeFall.StabilizeImpact;
     internal override float ResultDelay => .25f;
     protected override void Initialize()
     {
@@ -44,5 +45,5 @@ public sealed class StuntFreeFall : StuntEvent
         state.FlightTime = freeFall.DescentTime;
     }
     internal override ResultView BuildResult(float total, float best, bool lastRound) =>
-        new("FREE FALL DEMO", $"+{freeFall.Score} POINTS", $"Bonuses {freeFall.BonusScore}   Landing {freeFall.LandingScore}", $"Total score {total:0}");
+        new("FREE FALL", $"+{freeFall.Score} POINTS", $"Bonuses {freeFall.BonusScore}   Landing {freeFall.LandingScore}", $"Total score {total:0}");
 }

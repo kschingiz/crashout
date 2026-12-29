@@ -310,7 +310,7 @@ public sealed class StuntManager : MonoBehaviour
         }
         var submission = OnlineService.Shared.SubmitRoundAsync(RecordStunt, roundScore,
             measurement, MatchFinished ? totalScore : null, onlineRoundPlayer, onlineMatchPlayer);
-        if (Definition.Released && onlineRoundPlayer != null && onlineRoundPlayer == OnlineService.Shared.PlayerId)
+        if (Definition.HasLeaderboard && onlineRoundPlayer != null && onlineRoundPlayer == OnlineService.Shared.PlayerId)
             resultLeaderboard = new LeaderboardPopup(OnlineService.Shared, RecordStunt, onlineRoundPlayer, MatchFinished, submission, saved);
         recordNotice = !saved ? "Couldn't save this result on your device." : changes == Records.Change.None ? null :
             (changes.HasFlag(Records.Change.Measurement) ? "NEW JUMP BEST!  " : "") +

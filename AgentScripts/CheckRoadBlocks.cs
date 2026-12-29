@@ -25,6 +25,8 @@ public static class CheckRoadBlocks
                 var roots = scene.GetRootGameObjects();
                 var root = roots.Single(g => g.name == RoadBlockAuthoring.RootName);
                 var shapes = root.GetComponentsInChildren<Collider>();
+                var landingPlatform = GameObject.Find("Free Fall landing platform");
+                if (landingPlatform) shapes = shapes.Concat(landingPlatform.GetComponentsInChildren<Collider>().Where(c => c.name.StartsWith("Concrete road block"))).ToArray();
                 Check(shapes.Length > 30, kind + ": missing road-block rows");
                 foreach (var shape in shapes)
                 {
@@ -32,7 +34,7 @@ public static class CheckRoadBlocks
                     Check(shape.GetComponent<Renderer>() is Renderer renderer && renderer.enabled, kind + ": collider has no visible block");
                     Check(ImpactSurface.Resolve(shape) == ImpactMaterial.Concrete, kind + ": wrong impact material");
                     Check(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(shape.gameObject) == RoadBlockAuthoring.PrefabPath, kind + ": block no longer uses the shared asset");
-                    Check(GameObjectUtility.GetStaticEditorFlags(shape.gameObject).HasFlag(StaticEditorFlags.BatchingStatic), "Road blocks are not marked for static batching");
+                    Check(GameObjectUtility.GetStaticEditorFlags(shape.gameObject).HasFlag(StaticEditorFlags.BatchingStatic) == !(landingPlatform && shape.transform.IsChildOf(landingPlatform.transform)), "Moving/fixed road block batching flags are incorrect");
                 }
                 Check(!roots.SelectMany(g => g.GetComponentsInChildren<Transform>(true)).Any(t => t.name is "Left Arena Barrier" or "Right Arena Barrier" or "Start Arena Barrier"), kind + ": old boundary remained");
                 if (kind != StuntKind.FreeFall)
@@ -41,7 +43,7 @@ public static class CheckRoadBlocks
                     var right = root.transform.Find("Right approach boundary").GetComponentsInChildren<Renderer>();
                     Check(left.All(r => Mathf.Abs(r.bounds.max.x + 12f) < .06f) && right.All(r => Mathf.Abs(r.bounds.min.x - 12f) < .06f), kind + ": visible approach edges are not 24 m apart");
                 }
-                else Check(root.transform.childCount == 8, "Free Fall launch and landing boundaries are incomplete");
+                else Check(root.transform.childCount == 4 && GameObject.Find("Free Fall landing platform").transform.Cast<Transform>().Count(t => t.name.EndsWith("landing-deck boundary")) == 4, "Free Fall launch and landing boundaries are incomplete");
                 blocks += shapes.Length;
             }
             return "PASS: seven scenes, " + blocks + " visible solid prefab blocks, 24 m approaches, concrete impact labels, static batching, no obsolete side walls, enclosed Free Fall deck";

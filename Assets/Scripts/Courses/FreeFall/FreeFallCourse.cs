@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed class FreeFallCourse : MonoBehaviour
 {
     [SerializeField] GameObject ringPrefab, dartPrefab, cratePrefab;
-    [SerializeField] Transform target;
+    [SerializeField] Transform target, landingPlatform;
     [SerializeField] Collider[] launchSurfaces;
     [SerializeField] BoxCollider landingDeck;
     [SerializeField] FreeFallObstacle[] launchRings;
@@ -15,10 +15,12 @@ public sealed class FreeFallCourse : MonoBehaviour
     Action<string, int> awarded;
     public const float RoundSeconds = 60f, FallSpeed = 38f;
     public const float SpawnHeight = RoundSeconds * FallSpeed;
-    public const float ObjectHalfSize = 20f, FlightHalfSize = 80f;
+    public const float ObjectHalfSize = 20f;
     public const int Layers = 18;
     float totalMass;
-    public Vector3 SpawnPoint => new Vector3(0f, SpawnHeight + .8f, -32f);
+    bool landingRecovered;
+    public bool LandingRecovered => landingRecovered;
+    public Vector3 SpawnPoint => new Vector3(0f, SpawnHeight + .8f, -132f);
     public BoxCollider LandingDeck => landingDeck;
     public bool Descending { get; private set; }
     public float DescentTime { get; private set; }
@@ -72,6 +74,7 @@ public sealed class FreeFallCourse : MonoBehaviour
             var instance = Instantiate(prefab, target.position + offset, prefab.transform.rotation, transform);
             var obstacle = instance.GetComponent<FreeFallObstacle>();
             obstacle.Course = this;
+            obstacle.CourseOffset = new Vector2(offset.x, offset.z);
             foreach (var tile in instance.GetComponentsInChildren<DartTile>()) tile.Bind(game);
             if (obstacle.Kind == FreeFallObstacle.Type.Ring)
                 _ = new FireRingCourse(new[] { instance.GetComponent<LineRenderer>() });
@@ -81,6 +84,16 @@ public sealed class FreeFallCourse : MonoBehaviour
     }
 
     internal bool IsPlayer(Rigidbody body) => body && player.Contains(body);
+    internal void StabilizeImpact()
+    {
+        if (Landed || totalMass <= 0f) return;
+        Vector3 velocity = Vector3.zero;
+        foreach (var body in player) velocity += body.linearVelocity * (body.mass / totalMass);
+        Vector3 horizontal = Vector3.ProjectOnPlane(velocity, Vector3.up);
+        Vector3 excess = horizontal - Vector3.ClampMagnitude(horizontal, 18f);
+        if (Descending) excess.y = Mathf.Max(0f, velocity.y - 6f);
+        foreach (var body in player) body.linearVelocity = Vector3.ClampMagnitude(body.linearVelocity - excess, 75f);
+    }
     internal void Release(FreeFallObstacle obstacle)
     {
         foreach (var shape in obstacle.GetComponentsInChildren<Collider>(true)) ignore(shape);
@@ -112,10 +125,20 @@ public sealed class FreeFallCourse : MonoBehaviour
             Notice = "STEER FOR RINGS & DARTBOARDS"; NoticeUntil = Time.time + 3f;
         }
         if (Descending && !Landed) DescentTime += Time.fixedDeltaTime;
+        if (Descending && airborne) RecoverCourse(to);
         foreach (var obstacle in obstacles)
         {
             float below = to.y - obstacle.transform.position.y;
-            bool visible = below < 220f && below > -28f;
+            bool visible = Descending && below < 220f && below > -28f && obstacle.transform.position.y > target.position.y + 60f;
+            if (visible && !obstacle.Revealed)
+            {
+                // Commit each encounter before it appears, leaving time to steer without chasing the player.
+                Vector2 offset = obstacle.CourseOffset;
+                if (Vector3.ProjectOnPlane(obstacle.transform.position - to, Vector3.up).magnitude > 30f)
+                    obstacle.transform.position = new Vector3(to.x + offset.x,
+                        obstacle.transform.position.y, to.z + offset.y);
+                obstacle.Revealed = true;
+            }
             if (obstacle.gameObject.activeSelf != visible) obstacle.gameObject.SetActive(visible);
             if (visible && airborne) obstacle.CheckPassage(from, to);
         }
@@ -136,6 +159,30 @@ public sealed class FreeFallCourse : MonoBehaviour
         {
             Notice = "LINE UP WITH THE BULLSEYE"; NoticeUntil = Time.time + .5f;
         }
+    }
+
+    void RecoverCourse(Vector3 position)
+    {
+        if (landingRecovered || position.y - target.position.y < 450f) return;
+        FreeFallObstacle next = null;
+        foreach (var obstacle in obstacles)
+            if (!obstacle.Scored && obstacle.transform.position.y < position.y &&
+                (!next || obstacle.transform.position.y > next.transform.position.y)) next = obstacle;
+        if (!next || Vector3.ProjectOnPlane(next.transform.position - position, Vector3.up).magnitude < 55f) return;
+        // A missed route gets a short recovery approach instead of a minute over empty water.
+        landingRecovered = true;
+        landingPlatform.position += new Vector3(position.x - target.position.x,
+            position.y - 380f - target.position.y, position.z - target.position.z);
+        foreach (var obstacle in obstacles)
+        {
+            float below = position.y - obstacle.transform.position.y;
+            if (obstacle.Scored || below < 70f || below > 320f) continue;
+            obstacle.transform.position = new Vector3(position.x + UnityEngine.Random.Range(-10f, 10f),
+                obstacle.transform.position.y, position.z + UnityEngine.Random.Range(-10f, 10f));
+            obstacle.Revealed = true;
+        }
+        Notice = "RECOVERY LANDING AHEAD"; NoticeUntil = Time.time + 3f;
+        Physics.SyncTransforms();
     }
 
     internal void Land(Vector3 point)

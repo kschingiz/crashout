@@ -13,8 +13,8 @@ public static class CheckStuntMenuOrder
         var load = SceneManager.LoadSceneAsync("MainMenu");
         while (!load.isDone) await Task.Delay(20);
         await Task.Delay(100);
-        var expected = new[] { "FOOTBALL", "HIGH JUMP", "LONG JUMP", "BOWLING", "DARTS", "RING OF FIRE" };
-        var stunts = new[] { StuntKind.Football, StuntKind.HighJump, StuntKind.LongJump, StuntKind.Bowling, StuntKind.Darts, StuntKind.RingOfFire };
+        var expected = new[] { "FOOTBALL", "HIGH JUMP", "LONG JUMP", "BOWLING", "DARTS", "RING OF FIRE", "FREE FALL" };
+        var stunts = new[] { StuntKind.Football, StuntKind.HighJump, StuntKind.LongJump, StuntKind.Bowling, StuntKind.Darts, StuntKind.RingOfFire, StuntKind.FreeFall };
         for (int i = 0; i < expected.Length; i++)
         {
             var cards = GameObject.Find("Stunt cards").transform;
@@ -25,6 +25,6 @@ public static class CheckStuntMenuOrder
         }
         var restore = GameObject.Find("Stunt cards").transform.GetChild(Math.Max(0, Array.IndexOf(stunts, selected)));
         restore.GetComponentInChildren<UnityEngine.UI.Button>().onClick.Invoke();
-        return "PASS: Football, High Jump, Long Jump, Bowling, Darts, Ring of Fire; all six card buttons select the original event IDs";
+        return "PASS: Football, High Jump, Long Jump, Bowling, Darts, Ring of Fire, Free Fall; all seven card buttons select the original event IDs";
     }
 }

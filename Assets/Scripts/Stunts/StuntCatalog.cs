@@ -14,6 +14,7 @@ public sealed class StuntDefinition
     public readonly int MenuOrder;
     public string SceneName => Kind.ToString();
     public string ScenePath => "Assets/" + SceneName + ".unity";
+    public bool HasLeaderboard => Kind != StuntKind.FreeFall;
     public bool HasMeasurement => Kind is StuntKind.HighJump or StuntKind.LongJump;
     public LeaderboardMetric PrimaryMetric => HasMeasurement ? LeaderboardMetric.Measurement : LeaderboardMetric.Round;
 
@@ -31,7 +32,7 @@ public static class StuntCatalog
         new(StuntKind.RingOfFire, "RING OF FIRE", 5),
         new(StuntKind.Darts, "DARTS", 4),
         new(StuntKind.Football, "FOOTBALL", 0),
-        new(StuntKind.FreeFall, "FREE FALL", 6, false)
+        new(StuntKind.FreeFall, "FREE FALL", 6)
     };
     public static readonly ReadOnlyCollection<StuntKind> MenuOrder = Array.AsReadOnly(
         definitions.Where(d => d.Released).OrderBy(d => d.MenuOrder).Select(d => d.Kind).ToArray());

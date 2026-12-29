@@ -1,10 +1,12 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 
 public sealed partial class MainMenu
 {
+    readonly StuntKind[] boardOrder = StuntCatalog.MenuOrder.Where(kind => StuntCatalog.Get(kind).HasLeaderboard).ToArray();
     Page onlineReturn;
     LeaderboardMetric metric;
     int boardStunt, boardOffset, onlineRequest;
@@ -67,7 +69,7 @@ public sealed partial class MainMenu
     }
     void OpenLeaderboard(bool reset = true)
     {
-        if (reset) { boardStunt = stuntOrder.IndexOf(SelectedStunt); metric = StuntCatalog.Get(SelectedStunt).PrimaryMetric; boardOffset = 0; }
+        if (reset) { boardStunt = Math.Max(0, Array.IndexOf(boardOrder, SelectedStunt)); metric = StuntCatalog.Get(boardOrder[boardStunt]).PrimaryMetric; boardOffset = 0; }
         LoadLeaderboard();
     }
     async void LoadLeaderboard()
@@ -75,7 +77,7 @@ public sealed partial class MainMenu
         int request = ++onlineRequest;
         boardLoading = true; boardPage = null; boardMessage = "LOADING SCORES…";
         Show(Page.Leaderboard);
-        var result = await OnlineService.Shared.ReadAsync(stuntOrder[boardStunt], metric, boardOffset);
+        var result = await OnlineService.Shared.ReadAsync(boardOrder[boardStunt], metric, boardOffset);
         if (!this || request != onlineRequest || page != Page.Leaderboard) return;
         boardLoading = false; boardPage = result;
         boardMessage = result == null ? OnlineService.Shared.Message : result.rows.Count == 0 ? "No scores yet. Be the first to set a record." : "";
@@ -83,8 +85,8 @@ public sealed partial class MainMenu
     }
     void ChangeLeaderboard(int direction)
     {
-        boardStunt = (boardStunt + direction + stuntOrder.Count) % stuntOrder.Count;
-        if (metric != LeaderboardMetric.Match) metric = StuntCatalog.Get(stuntOrder[boardStunt]).PrimaryMetric;
+        boardStunt = (boardStunt + direction + boardOrder.Length) % boardOrder.Length;
+        if (metric != LeaderboardMetric.Match) metric = StuntCatalog.Get(boardOrder[boardStunt]).PrimaryMetric;
         boardOffset = 0; LoadLeaderboard();
     }
     void DrawOnline(Page next)
@@ -139,9 +141,9 @@ public sealed partial class MainMenu
         OnlineButton("ACCOUNT", 1745, 100, 258, () => OpenSignIn(Page.Leaderboard));
         Label("GLOBAL LEADERBOARD", 960, 140, 1400, 120, 89);
         OnlineButton("<", 430, 270, 100, () => ChangeLeaderboard(-1));
-        Label(StuntCatalog.Get(stuntOrder[boardStunt]).Title, 960, 270, 840, 85, 64);
+        Label(StuntCatalog.Get(boardOrder[boardStunt]).Title, 960, 270, 840, 85, 64);
         OnlineButton(">", 1490, 270, 100, () => ChangeLeaderboard(1));
-        var metrics = new[] { StuntCatalog.Get(stuntOrder[boardStunt]).PrimaryMetric, LeaderboardMetric.Match };
+        var metrics = new[] { StuntCatalog.Get(boardOrder[boardStunt]).PrimaryMetric, LeaderboardMetric.Match };
         for (int i = 0; i < metrics.Length; i++)
         {
             var value = metrics[i]; float x = 960 + (i - (metrics.Length - 1) / 2f) * 440;

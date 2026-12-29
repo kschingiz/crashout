@@ -6,7 +6,7 @@ using UnityEngine;
 
 public static class FreeFallSceneBuilder
 {
-    [MenuItem("Build/Rebuild Free Fall Demo")]
+    [MenuItem("Build/Rebuild Free Fall")]
     public static void BuildMenu() => Build();
 
     public static string Build()
@@ -36,12 +36,12 @@ public static class FreeFallSceneBuilder
         var platform = new GameObject("Sky launch platform").transform;
         ImpactSurface.Set(platform.gameObject, ImpactMaterial.Concrete);
         floor.transform.SetParent(platform, true);
-        floor.transform.SetPositionAndRotation(new Vector3(0f, FreeFallCourse.SpawnHeight - .25f, -17.5f), Quaternion.identity);
-        floor.transform.localScale = new Vector3(28f, .5f, 65f);
+        floor.transform.SetPositionAndRotation(new Vector3(0f, FreeFallCourse.SpawnHeight - .25f, -77.5f), Quaternion.identity);
+        floor.transform.localScale = new Vector3(28f, .5f, 185f);
         fence.SetParent(platform, true);
         fence.position = new Vector3(0f, FreeFallCourse.SpawnHeight + 2.4f, 12f);
         back.SetParent(platform, true);
-        back.position = new Vector3(0f, FreeFallCourse.SpawnHeight, -44f);
+        back.position = new Vector3(0f, FreeFallCourse.SpawnHeight, -162f);
         car.SetPositionAndRotation(course.SpawnPoint, Quaternion.identity);
         var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
         ramp.name = "Steel kicker"; ramp.transform.SetParent(platform, true);
@@ -105,10 +105,14 @@ public static class FreeFallSceneBuilder
         state.ApplyModifiedPropertiesWithoutUndo();
         RoadBlockAuthoring.Apply(scene);
         settings.Update();
-        var surfaces = platform.GetComponentsInChildren<Collider>().Concat(GameObject.Find(RoadBlockAuthoring.RootName).GetComponentsInChildren<Collider>()
-            .Where(shape => shape.bounds.center.y > FreeFallCourse.SpawnHeight - 10f)).ToArray();
-        var ignored = settings.FindProperty("launchSurfaces"); ignored.arraySize = surfaces.Length;
-        for (int i = 0; i < surfaces.Length; i++) ignored.GetArrayElementAtIndex(i).objectReferenceValue = surfaces[i];
+        var landingPlatform = new GameObject("Free Fall landing platform").transform;
+        deck.transform.SetParent(landingPlatform, true);
+        landing.SetParent(landingPlatform, true);
+        foreach (Transform row in GameObject.Find(RoadBlockAuthoring.RootName).transform.Cast<Transform>().ToArray())
+            if (row.name.Contains("landing-deck")) row.SetParent(landingPlatform, true);
+        foreach (var item in landingPlatform.GetComponentsInChildren<Transform>(true))
+            GameObjectUtility.SetStaticEditorFlags(item.gameObject, 0);
+        settings.FindProperty("landingPlatform").objectReferenceValue = landingPlatform;
         settings.ApplyModifiedPropertiesWithoutUndo();
         RenderSettings.fogStartDistance = 600f; RenderSettings.fogEndDistance = 4000f;
         var camera = (Camera)state.FindProperty("cam").objectReferenceValue;
@@ -121,6 +125,6 @@ public static class FreeFallSceneBuilder
         else scenes = scenes.Select(s => s.path == "Assets/FreeFall.unity" ? new EditorBuildSettingsScene(s.path, true) : s).ToList();
         EditorBuildSettings.scenes = scenes.ToArray();
         AssetDatabase.SaveAssets();
-        return "Free Fall demo rebuilt: 2280m sky ramp, seven launch rings, 18 randomized descent targets and landing bullseye";
+        return "Free Fall rebuilt: 2280m sky ramp, seven launch rings, 18 randomized descent targets and landing bullseye";
     }
 }

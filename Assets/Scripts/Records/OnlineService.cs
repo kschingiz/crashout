@@ -138,7 +138,7 @@ public sealed class OnlineService
     }
     public static string BoardId(StuntKind stunt, LeaderboardMetric metric)
     {
-        if (stunt == StuntKind.FreeFall || !Enum.IsDefined(typeof(StuntKind), stunt)) throw new ArgumentOutOfRangeException(nameof(stunt));
+        if (!Enum.IsDefined(typeof(StuntKind), stunt) || !StuntCatalog.Get(stunt).HasLeaderboard) throw new ArgumentOutOfRangeException(nameof(stunt));
         if (metric == LeaderboardMetric.Measurement && !StuntCatalog.Get(stunt).HasMeasurement) throw new ArgumentOutOfRangeException(nameof(metric));
         string suffix = metric switch { LeaderboardMetric.Round => "round", LeaderboardMetric.Match => "match", LeaderboardMetric.Measurement => "jump", _ => throw new ArgumentOutOfRangeException(nameof(metric)) };
         return "crashout_" + stunt.ToString().ToLowerInvariant() + "_" + suffix;
@@ -191,7 +191,7 @@ public sealed class OnlineService
     public async Task<bool> SubmitRoundAsync(StuntKind stunt, float score, float measurement, float? match, string roundPlayer, string matchPlayer)
     {
         // Submit only rounds tied to this identity. Offline local records are never uploaded retroactively.
-        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || stunt == StuntKind.FreeFall) return false;
+        if (!CanSubmit || roundPlayer != PlayerId || string.IsNullOrEmpty(roundPlayer) || !StuntCatalog.Get(stunt).HasLeaderboard) return false;
         bool Valid(float value) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
         if (!Valid(score) || !Valid(measurement) || (match.HasValue && !Valid(match.Value))) return false;
         try

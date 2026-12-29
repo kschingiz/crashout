@@ -46,7 +46,7 @@ The shared air joystick (WASD/arrows on desktop) controls lateral speed and forw
 
 ## Shared air steering
 
-Every stunt uses the same two-axis air joystick (WASD/arrows on desktop). Touch anywhere in the left half of the safe area to place it, matching the car joystick; release and touch again to move its origin. `AirSteering` preserves the launch's forward speed and applies lateral/forward trim as a mass-scaled force on the chest. Joints pull the remaining bodies along, preserving the visible torso/limb response of the former steering buttons. The duplicate button input and per-course steering forces are removed. Steering stops while paused, after landing, on splash, on results, and after Football has been judged. Free Fall retains its course bounds and vertical terminal-speed handling.
+Every stunt uses the same two-axis air joystick (WASD/arrows on desktop). Touch anywhere in the left half of the safe area to place it, matching the car joystick; release and touch again to move its origin. `AirSteering` preserves the launch's forward speed and applies lateral/forward trim as a mass-scaled force on the chest. Joints pull the remaining bodies along, preserving the visible torso/limb response of the former steering buttons. The duplicate button input and per-course steering forces are removed. Steering stops while paused, after landing, on splash, on results, and after Football has been judged. Free Fall retains its vertical terminal-speed handling.
 
 ## Camera clearance
 
@@ -58,10 +58,12 @@ Ring of Fire adds fresh bounded offsets at the start of each round: lateral drif
 
 Ring of Fire automatic fence ejection uses zero charge. Holding charge at the fence preserves the actual accumulated charge; driving into it without charging no longer grants the full-height arc.
 
-## Free Fall demo
+## Free Fall
 
-**Build → Rebuild Free Fall Demo** creates the elevated car ramp at 2,280 m, seven introductory fire hoops, and a separate ground-level bullseye deck. Each round builds 18 descent targets (nine rings and nine dartboards) with bounded random horizontal offsets; only nearby targets are active, and the last 240 m stay clear for landing. The launch deck is ignored by the ejected ragdoll so returning toward it cannot end the drop early. Only ground-level landing surfaces end the descent.
+**Build → Rebuild Free Fall** creates the 185 m driving runway and elevated car ramp at 2,280 m, seven introductory fire hoops, and a separate ground-level bullseye deck. Each round builds 18 descent targets (nine rings and nine dartboards) with bounded random horizontal offsets; only nearby targets are active, and the last 240 m stay clear for landing. The launch deck is ignored by the ejected ragdoll so returning toward it cannot end the drop early. Only landing surfaces end the descent.
 
 At the apex, the shared chest-force steering resets its neutral forward speed and aligns with the downward camera. The camera blends into the descent view. The fall speed is capped at 38 m/s, the HUD shows elapsed descent time, and there is no timer that ends a still-airborne run. Full-flight checks currently measure about 66 seconds descending and 73 seconds from ejection to results.
 
-**Build → Build Free Fall Demo APK** includes the prototype scene and enables a **FREE FALL DEMO** button in stunt selection. The normal Android/Web release scene list and six production stunt cards remain unchanged; Free Fall has local records and does not submit to UGS leaderboards.
+Free Fall is the seventh normal stunt card, included in Android/Web release builds. It has local records; UGS boards remain limited to the six configured events. The separate demo shortcut/build command is removed.
+
+Upcoming encounters commit their position before becoming visible, within steering distance of the current descent. Revealed reachable targets stay fixed. Ring contacts release after 0.08 seconds, and collision stabilization caps mass-center sideways speed at 18 m/s and upward rebounds during descent at 6 m/s without removing relative limb motion. If a fall is more than 55 m off the next encounter with at least 450 m to go, the landing platform rises to 380 m below the player for a roughly ten-second recovery, with nearby remaining targets repositioned on the approach. The deck, bullseye and concrete boundaries move together; recovery happens once, so the final approach stays fixed.
